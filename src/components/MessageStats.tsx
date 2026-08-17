@@ -5,8 +5,8 @@ import { useLocale, useT, type Translate } from "@/lib/i18n";
 import type { ChatStats } from "@/lib/ollama";
 
 const PANEL_WIDTH = 264;
-/** Altura estimada do painel: decide se ele ainda cabe abaixo do ícone. */
-const PANEL_HEIGHT = 240;
+/** Altura estimada do painel cheio: decide se ele ainda cabe abaixo do ícone. */
+const PANEL_HEIGHT = 320;
 
 /** Nanossegundos → `840 ms` / `1,59 s`. */
 function formatDuration(locale: string, ns: number | undefined) {
@@ -18,6 +18,17 @@ function formatDuration(locale: string, ns: number | undefined) {
 
 function formatCount(locale: string, count: number | undefined) {
   return count == null ? null : count.toLocaleString(locale);
+}
+
+/**
+ * Quanto da janela de contexto a conversa ocupava ao fim desta resposta:
+ * o prompt inteiro (histórico + system prompt) mais o que foi gerado.
+ */
+function contextUsage(stats: ChatStats) {
+  if (!stats.contextWindow) return null;
+  const used = (stats.promptEvalCount ?? 0) + (stats.evalCount ?? 0);
+  if (!used) return null;
+  return { used, total: stats.contextWindow, ratio: used / stats.contextWindow };
 }
 
 /** Tokens por segundo da geração — a medida que diz se o modelo está rápido. */
@@ -60,6 +71,15 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
   };
 
   const speed = formatSpeed(locale, t, stats);
+  const context = contextUsage(stats);
+  // Perto do limite, o Ollama começa a descartar o início da conversa.
+  const contextTone =
+    context && context.ratio >= 0.9
+      ? { bar: "bg-red-500", text: "text-red-400" }
+      : context && context.ratio >= 0.7
+        ? { bar: "bg-amber-500", text: "text-amber-400" }
+        : { bar: "bg-emerald-500", text: "text-zinc-300" };
+
   const rows: Array<[string, string]> = [];
   const push = (label: string, value: string | null) => {
     if (value) rows.push([label, value]);
@@ -104,7 +124,36 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
 
           {speed && <p className="mt-1 text-base font-semibold text-zinc-100">{speed}</p>}
 
-          <dl className="mt-2 space-y-1">
+          {context && (
+            <div className="mt-3">
+              <div className="flex justify-between gap-3">
+                <span className="text-zinc-500">{t("stats.context")}</span>
+                <span className={`font-mono ${contextTone.text}`}>
+                  {t("stats.percent", {
+                    value: (context.ratio * 100).toLocaleString(locale, {
+                      maximumFractionDigits: context.ratio < 0.1 ? 1 : 0,
+                    }),
+                  })}
+                </span>
+              </div>
+
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                <div
+                  className={`h-full rounded-full ${contextTone.bar}`}
+                  style={{ width: `${Math.min(100, context.ratio * 100)}%` }}
+                />
+              </div>
+
+              <p className="mt-1 text-right font-mono text-zinc-500">
+                {t("stats.contextUsed", {
+                  used: context.used.toLocaleString(locale),
+                  total: context.total.toLocaleString(locale),
+                })}
+              </p>
+            </div>
+          )}
+
+          <dl className="mt-3 space-y-1">
             {rows.map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3">
                 <dt className="text-zinc-500">{label}</dt>

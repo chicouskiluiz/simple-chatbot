@@ -32,6 +32,9 @@ export const en: Messages = {
   "stats.eval": "Response generation",
   "stats.reason": "Stop reason",
   "stats.model": "Model",
+  "stats.context": "Context window",
+  "stats.contextUsed": "{used} / {total}",
+  "stats.percent": "{value}%",
 
   "composer.placeholder": "Send a message…",
   "composer.placeholderDisabled": "Configure Ollama to get started",

@@ -35,6 +35,9 @@ export const pt = {
   "stats.eval": "Gerar resposta",
   "stats.reason": "Fim da geração",
   "stats.model": "Modelo",
+  "stats.context": "Janela de contexto",
+  "stats.contextUsed": "{used} / {total}",
+  "stats.percent": "{value}%",
 
   "composer.placeholder": "Envie uma mensagem…",
   "composer.placeholderDisabled": "Configure o Ollama para começar",

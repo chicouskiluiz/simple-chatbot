@@ -63,6 +63,22 @@ and renders `chat.untitled`, so an untouched chat still follows the current lang
 `src/lib/ollama.ts` has no access to React, so it throws `OllamaError` with a `code`; the UI turns
 that into text via `useDescribeError`. Never put user-facing English or Portuguese in that file.
 
+### Context window
+
+`getContextWindow` exists because three different numbers in the Ollama API look like "the context
+size" and two of them are wrong for this purpose:
+
+- `/api/ps` → `context_length` — **the one to use.** The context of the instance currently loaded.
+  Right after an answer the model is still loaded, which is when we ask.
+- `/api/show` → `parameters` → `num_ctx` — the Modelfile value. Fallback for when the model has
+  already been unloaded.
+- `/api/tags` and `/api/show` → `model_info` → `<family>.context_length` — the **architecture**
+  ceiling, not what is allocated. On this setup it reads 262144 while the model actually runs with
+  16384, so using it would make the usage percentage 16x too optimistic. Never use it here.
+
+Each source may be missing (older Ollama has no `/api/ps`, a Modelfile may omit `num_ctx`), so a
+failing one must fall through to the next rather than reject the whole lookup.
+
 ## Ollama connectivity
 
 The browser makes a cross-origin request to the Ollama host, so the server must allow this origin

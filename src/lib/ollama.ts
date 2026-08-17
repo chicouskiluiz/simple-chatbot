@@ -41,6 +41,8 @@ export interface ChatStats {
   promptEvalDuration?: number;
   evalCount?: number;
   evalDuration?: number;
+  /** Tokens que cabem no contexto desta instância do modelo (veja `getContextWindow`). */
+  contextWindow?: number;
 }
 
 function toStats(chunk: ChatStreamChunk): ChatStats {
@@ -118,6 +120,62 @@ export async function listModels(baseUrl: string, signal?: AbortSignal): Promise
   const res = await request(joinUrl(baseUrl, "/api/tags"), { signal });
   const data = (await res.json()) as { models?: OllamaModel[] };
   return data.models ?? [];
+}
+
+/** Um valor por modelo basta: o contexto não muda entre gerações. */
+const contextWindows = new Map<string, number>();
+
+/**
+ * Quantos tokens cabem no contexto do modelo, de verdade.
+ *
+ * `/api/ps` é a fonte confiável: devolve o contexto da instância que está
+ * carregada agora — e logo depois de uma resposta ela sempre está. Só quando o
+ * modelo já saiu da memória caímos no `num_ctx` do Modelfile via `/api/show`.
+ *
+ * O `context_length` que aparece em `/api/tags` e no `model_info` é o teto da
+ * arquitetura (262144 num Qwen3.5 rodando com num_ctx 16384), então serviria
+ * apenas para inflar a porcentagem. Não use.
+ */
+export async function getContextWindow(
+  baseUrl: string,
+  model: string,
+  signal?: AbortSignal,
+): Promise<number | undefined> {
+  const cacheKey = `${baseUrl}|${model}`;
+  const cached = contextWindows.get(cacheKey);
+  if (cached) return cached;
+
+  // Cada fonte pode faltar (endpoint ausente num Ollama antigo, modelo descarregado,
+  // Modelfile sem num_ctx), então uma falhar precisa levar à próxima, não abortar tudo.
+  const found =
+    (await orUndefined(fromRunning(baseUrl, model, signal))) ??
+    (await orUndefined(fromModelfile(baseUrl, model, signal)));
+
+  if (found) contextWindows.set(cacheKey, found);
+  return found;
+}
+
+async function orUndefined(promise: Promise<number | undefined>) {
+  return promise.catch(() => undefined);
+}
+
+async function fromRunning(baseUrl: string, model: string, signal?: AbortSignal) {
+  const res = await request(joinUrl(baseUrl, "/api/ps"), { signal });
+  const data = (await res.json()) as { models?: Array<{ model?: string; context_length?: number }> };
+  return data.models?.find((m) => m.model === model)?.context_length;
+}
+
+async function fromModelfile(baseUrl: string, model: string, signal?: AbortSignal) {
+  const res = await request(joinUrl(baseUrl, "/api/show"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
+    signal,
+  });
+  const data = (await res.json()) as { parameters?: string };
+  // `parameters` é o texto do Modelfile: linhas "chave   valor".
+  const match = data.parameters?.match(/^\s*num_ctx\s+(\d+)/m);
+  return match ? Number(match[1]) : undefined;
 }
 
 /**

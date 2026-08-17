@@ -16,7 +16,13 @@ import {
   type Chat,
   type Message,
 } from "@/lib/db";
-import { streamChat, type ChatMessage, type ChatStats, type OllamaModel } from "@/lib/ollama";
+import {
+  getContextWindow,
+  streamChat,
+  type ChatMessage,
+  type ChatStats,
+  type OllamaModel,
+} from "@/lib/ollama";
 
 interface ChatViewProps {
   chat: Chat;
@@ -95,6 +101,12 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
           },
           controller.signal,
         );
+
+        // O modelo ainda está carregado agora, que é quando `/api/ps` sabe o contexto real.
+        if (stats) {
+          const contextWindow = await getContextWindow(baseUrl, chat.model).catch(() => undefined);
+          stats = { ...stats, contextWindow };
+        }
       } catch (e) {
         // Abortar é uma ação do usuário: guarda o que já veio, sem marcar erro.
         if (!(e instanceof DOMException && e.name === "AbortError")) {
