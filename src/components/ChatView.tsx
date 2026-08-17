@@ -7,6 +7,7 @@ import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/errors";
 import { useT } from "@/lib/i18n";
+import { countAfter, isLastAnswer } from "@/lib/messages";
 import {
   addMessage,
   db,
@@ -127,12 +128,23 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     await run([...messages, message]);
   };
 
-  const handleResend = async (message: Message) => {
+  const handleRegenerate = async (message: Message) => {
     const index = messages.findIndex((m) => m.id === message.id);
     if (index === -1) return;
+    await deleteMessagesFrom(chat.id, message.createdAt);
+    await run(messages.slice(0, index));
+  };
+
+  const handleRevert = async (message: Message) => {
+    const index = messages.findIndex((m) => m.id === message.id);
     const next = messages[index + 1];
-    if (next) await deleteMessagesFrom(chat.id, next.createdAt);
-    await run(messages.slice(0, index + 1));
+    if (!next) return;
+
+    const count = countAfter(messages, index);
+    const confirmKey = count === 1 ? "chat.revertConfirmOne" : "chat.revertConfirmOther";
+    if (!window.confirm(t(confirmKey, { count }))) return;
+
+    await deleteMessagesFrom(chat.id, next.createdAt);
   };
 
   const stop = () => abortRef.current?.abort();
@@ -151,12 +163,19 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
             </div>
           )}
 
-          {messages.map((message) => (
+          {messages.map((message, index) => (
             <MessageBubble
               key={message.id}
               message={message}
-              onResend={
-                message.role === "user" && !stream ? () => handleResend(message) : undefined
+              onRegenerate={
+                !stream && isLastAnswer(messages, index)
+                  ? () => handleRegenerate(message)
+                  : undefined
+              }
+              onRevert={
+                !stream && message.role === "assistant" && countAfter(messages, index) > 0
+                  ? () => handleRevert(message)
+                  : undefined
               }
             />
           ))}

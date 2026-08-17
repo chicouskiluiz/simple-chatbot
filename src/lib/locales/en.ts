@@ -16,8 +16,11 @@ export const en: Messages = {
   "chat.systemPrompt": "System prompt",
   "chat.systemPromptPlaceholder": "Instructions that apply to this chat only…",
   "chat.systemPromptHint": "Applies from the next message sent in this chat.",
-  "chat.resend": "Resend from here",
   "chat.thinking": "Reasoning",
+  "chat.regenerate": "Generate another answer",
+  "chat.revert": "Go back to this message",
+  "chat.revertConfirmOne": "Delete the message after this one?",
+  "chat.revertConfirmOther": "Delete the {count} messages after this one?",
 
   "stats.show": "Show performance",
   "stats.title": "Performance",

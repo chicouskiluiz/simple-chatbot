@@ -96,9 +96,17 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   from `navigator.languages`; after that it lives in `localStorage`.
 - `src/app/page.tsx` — owns chat selection and the model list. `ChatView` is keyed by chat id, so
   switching chats remounts it and the unmount cleanup aborts any in-flight generation.
-- `src/components/ChatView.tsx` — send/stream/stop/resend. Streaming text lives in component state
-  and is only written to Dexie once the stream ends (including on abort, so a stopped answer is
-  kept).
+- `src/components/ChatView.tsx` — send/stream/stop/regenerate/revert. Streaming text lives in
+  component state and is only written to Dexie once the stream ends (including on abort, so a
+  stopped answer is kept).
+- `src/lib/messages.ts` — `isLastAnswer` and `countAfter` decide which per-answer buttons show up.
+  They are pure so the rules can be tested without rendering: regenerate belongs to the last answer,
+  revert to any answer that still has messages after it. A stopped generation leaves a user message
+  with no answer, and then both apply to the same bubble — that is intended, revert is what removes
+  the orphan question.
+
+User bubbles carry no buttons, tooltips or hover affordances at all: every action lives on the
+answers. Reverting is what rewinds a conversation, so there is no per-question resend.
 
 Anything persisted stays in the language it was written in: a chat keeps the system prompt and the
 title it was created with. Only UI chrome follows the locale. A chat with no title yet stores `""`

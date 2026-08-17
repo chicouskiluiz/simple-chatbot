@@ -14,8 +14,11 @@ export const pt = {
   "chat.systemPrompt": "System prompt",
   "chat.systemPromptPlaceholder": "Instruções que valem só para este chat…",
   "chat.systemPromptHint": "Vale a partir da próxima mensagem enviada neste chat.",
-  "chat.resend": "Reenviar a partir daqui",
   "chat.thinking": "Raciocínio",
+  "chat.regenerate": "Gerar outra resposta",
+  "chat.revert": "Voltar para esta mensagem",
+  "chat.revertConfirmOne": "Excluir a mensagem posterior a esta?",
+  "chat.revertConfirmOther": "Excluir as {count} mensagens posteriores a esta?",
 
   "stats.show": "Ver desempenho",
   "stats.title": "Desempenho",

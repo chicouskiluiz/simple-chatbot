@@ -11,7 +11,8 @@ machine's own IndexedDB.
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
 - Per-answer performance stats behind an ⓘ tooltip: tokens/s, timings, and how much of the
   model's context window the conversation is using
-- Resend from any of your messages, discarding everything that came after it
+- Regenerate the last answer, or roll the chat back to an earlier answer (every action lives on the
+  answers; your own messages carry no buttons)
 - English and Brazilian Portuguese, switchable in settings
 
 ## Language

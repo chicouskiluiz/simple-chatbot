@@ -10,26 +10,20 @@ import { MessageStats } from "./MessageStats";
 interface MessageBubbleProps {
   message: Message;
   streaming?: boolean;
-  onResend?: () => void;
+  onRegenerate?: () => void;
+  onRevert?: () => void;
 }
 
-export function MessageBubble({ message, streaming, onResend }: MessageBubbleProps) {
+const ACTION_CLASS =
+  "rounded px-1 text-base leading-none text-zinc-600 transition hover:text-zinc-300 focus-visible:text-zinc-300 focus-visible:outline-none";
+
+export function MessageBubble({ message, streaming, onRegenerate, onRevert }: MessageBubbleProps) {
   const t = useT();
   const [showThinking, setShowThinking] = useState(false);
-  const isUser = message.role === "user";
 
-  if (isUser) {
+  if (message.role === "user") {
     return (
-      <div className="group flex justify-end gap-2">
-        {onResend && (
-          <button
-            onClick={onResend}
-            title={t("chat.resend")}
-            className="self-center rounded p-1.5 text-zinc-600 opacity-0 transition hover:text-zinc-300 group-hover:opacity-100"
-          >
-            ↻
-          </button>
-        )}
+      <div className="flex justify-end">
         <div className="max-w-[75%] rounded-2xl rounded-br-md bg-zinc-800 px-4 py-2.5 text-zinc-100 whitespace-pre-wrap">
           {message.content}
         </div>
@@ -63,7 +57,33 @@ export function MessageBubble({ message, streaming, onResend }: MessageBubblePro
         )}
       </div>
 
-      {message.stats && <MessageStats stats={message.stats} />}
+      {(onRegenerate || onRevert || message.stats) && (
+        <div className="flex items-center gap-1">
+          {onRegenerate && (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              aria-label={t("chat.regenerate")}
+              title={t("chat.regenerate")}
+              className={ACTION_CLASS}
+            >
+              ↻
+            </button>
+          )}
+          {onRevert && (
+            <button
+              type="button"
+              onClick={onRevert}
+              aria-label={t("chat.revert")}
+              title={t("chat.revert")}
+              className={ACTION_CLASS}
+            >
+              ↶
+            </button>
+          )}
+          {message.stats && <MessageStats stats={message.stats} />}
+        </div>
+      )}
     </div>
   );
 }
