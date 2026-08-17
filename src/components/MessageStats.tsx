@@ -1,5 +1,6 @@
 "use client";
 
+import { Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocale, useT } from "@/lib/i18n";
 import type { ChatStats } from "@/lib/ollama";
@@ -80,9 +81,9 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
         onMouseLeave={() => setAnchor(null)}
         onFocus={(e) => open(e.currentTarget)}
         onBlur={() => setAnchor(null)}
-        className="rounded p-1 text-xs text-zinc-600 transition hover:text-zinc-300 focus-visible:text-zinc-300 focus-visible:outline-none"
+        className="rounded p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 focus-visible:text-zinc-200 focus-visible:outline-none"
       >
-        ⓘ
+        <Info size={15} />
       </button>
 
       {anchor && (

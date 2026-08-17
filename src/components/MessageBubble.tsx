@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, ChevronRight, RotateCcw, Undo2 } from "lucide-react";
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -15,7 +16,9 @@ interface MessageBubbleProps {
 }
 
 const ACTION_CLASS =
-  "rounded px-1 text-base leading-none text-zinc-600 transition hover:text-zinc-300 focus-visible:text-zinc-300 focus-visible:outline-none";
+  "rounded p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 focus-visible:text-zinc-200 focus-visible:outline-none";
+
+const ICON_SIZE = 15;
 
 export function MessageBubble({ message, streaming, onRegenerate, onRevert }: MessageBubbleProps) {
   const t = useT();
@@ -37,9 +40,9 @@ export function MessageBubble({ message, streaming, onRegenerate, onRevert }: Me
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60">
           <button
             onClick={() => setShowThinking((v) => !v)}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-500 transition hover:text-zinc-300"
+            className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs text-zinc-500 transition hover:text-zinc-300"
           >
-            <span>{showThinking ? "▾" : "▸"}</span>
+            {showThinking ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             <span>{t("chat.thinking")}</span>
           </button>
           {showThinking && (
@@ -67,7 +70,7 @@ export function MessageBubble({ message, streaming, onRegenerate, onRevert }: Me
               title={t("chat.regenerate")}
               className={ACTION_CLASS}
             >
-              ↻
+              <RotateCcw size={ICON_SIZE} />
             </button>
           )}
           {onRevert && (
@@ -78,7 +81,7 @@ export function MessageBubble({ message, streaming, onRegenerate, onRevert }: Me
               title={t("chat.revert")}
               className={ACTION_CLASS}
             >
-              ↶
+              <Undo2 size={ICON_SIZE} />
             </button>
           )}
           {message.stats && <MessageStats stats={message.stats} />}

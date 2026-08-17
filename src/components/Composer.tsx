@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowUp, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 
@@ -51,18 +52,18 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
           <button
             onClick={onStop}
             title={t("composer.stop")}
-            className="rounded-lg bg-zinc-700 px-3 py-1.5 text-sm text-zinc-100 transition hover:bg-zinc-600"
+            className="rounded-lg bg-zinc-700 p-1.5 text-zinc-100 transition hover:bg-zinc-600"
           >
-            ■
+            <Square size={16} fill="currentColor" />
           </button>
         ) : (
           <button
             onClick={submit}
             disabled={disabled || !text.trim()}
             title={t("composer.send")}
-            className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-900 transition hover:bg-white disabled:opacity-30"
+            className="rounded-lg bg-zinc-100 p-1.5 text-zinc-900 transition hover:bg-white disabled:opacity-30"
           >
-            ↑
+            <ArrowUp size={16} />
           </button>
         )}
       </div>

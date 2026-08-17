@@ -1,5 +1,5 @@
 export const pt = {
-  "sidebar.newChat": "+ Novo chat",
+  "sidebar.newChat": "Novo chat",
   "sidebar.empty": "Nenhum chat ainda.",
   "sidebar.rename": "Renomear",
   "sidebar.delete": "Excluir",

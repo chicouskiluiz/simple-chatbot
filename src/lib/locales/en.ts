@@ -1,7 +1,7 @@
 import type { Messages } from "./pt";
 
 export const en: Messages = {
-  "sidebar.newChat": "+ New chat",
+  "sidebar.newChat": "New chat",
   "sidebar.empty": "No chats yet.",
   "sidebar.rename": "Rename",
   "sidebar.delete": "Delete",

@@ -108,6 +108,16 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 User bubbles carry no buttons, tooltips or hover affordances at all: every action lives on the
 answers. Reverting is what rewinds a conversation, so there is no per-question resend.
 
+### Icons
+
+`lucide-react`, imported per icon (`import { RotateCcw } from "lucide-react"`) so tree shaking keeps
+only what is used — a build check confirms unused icons never reach `out/`. Never use Unicode glyphs
+(`↻ ✕ ▸`) for UI affordances: they were the previous approach and rendered thin and misaligned,
+because their weight and metrics come from whatever font the OS resolves.
+
+Sizes in use: 15px for the per-answer actions, 16px for buttons with a label or a solid background,
+14px for the sidebar and the reasoning chevron.
+
 Anything persisted stays in the language it was written in: a chat keeps the system prompt and the
 title it was created with. Only UI chrome follows the locale. A chat with no title yet stores `""`
 and renders `chat.untitled`, so an untouched chat still follows the current language.

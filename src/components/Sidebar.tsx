@@ -1,6 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import { Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { db, deleteChat, updateChat, type Chat } from "@/lib/db";
 import { useT } from "@/lib/i18n";
@@ -46,8 +47,9 @@ export function Sidebar({
       <div className="p-3">
         <button
           onClick={onNewChat}
-          className="w-full rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white"
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white"
         >
+          <Plus size={16} />
           {t("sidebar.newChat")}
         </button>
       </div>
@@ -95,14 +97,14 @@ export function Sidebar({
                       title={t("sidebar.rename")}
                       className="rounded p-1.5 text-zinc-500 opacity-0 transition hover:text-zinc-200 group-hover:opacity-100"
                     >
-                      ✎
+                      <Pencil size={14} />
                     </button>
                     <button
                       onClick={() => handleDelete(title, chat.id)}
                       title={t("sidebar.delete")}
                       className="rounded p-1.5 text-zinc-500 opacity-0 transition hover:text-red-400 group-hover:opacity-100"
                     >
-                      ✕
+                      <X size={14} />
                     </button>
                   </div>
                 )}
