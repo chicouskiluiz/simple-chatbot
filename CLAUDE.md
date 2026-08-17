@@ -23,6 +23,21 @@ npx tsc --noEmit  # type check
 
 There is no test suite.
 
+## Comments
+
+Do not write comments. Name things well and let the code read on its own; if a comment would only
+restate what the line already says, delete the comment. This applies to JSDoc blocks too — types
+and signatures are the documentation.
+
+Write one only when the code cannot carry the information by itself: a non-obvious constraint, a
+workaround whose reason is invisible, or a decision a reader would otherwise undo. Even then,
+prefer putting the explanation in this file, where it stays discoverable.
+
+Any comment that does survive must be written **in English**, regardless of the language used in
+the conversation.
+
+## Lint
+
 `npm run lint` runs the React Compiler rules that ship with Next 16. They reject `setState` called
 synchronously in an effect body and impure calls (`Date.now()`, `Math.random()`) during render — so
 prefer deriving state during render, remounting via `key`, or `useSyncExternalStore` over the

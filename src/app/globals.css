@@ -15,13 +15,11 @@ body {
   color: var(--color-zinc-100);
 }
 
-/* Barra de rolagem discreta, para a sidebar e a lista de mensagens. */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-zinc-700) transparent;
 }
 
-/* Markdown das respostas do modelo. */
 .prose-chat > * + * {
   margin-top: 0.85rem;
 }

@@ -60,7 +60,6 @@ export function Sidebar({
         <ul className="space-y-1">
           {chats.map((chat) => {
             const active = chat.id === activeChatId;
-            // Chat sem mensagens ainda não tem título próprio.
             const title = chat.title || t("chat.untitled");
 
             return (

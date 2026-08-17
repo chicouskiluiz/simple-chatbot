@@ -12,7 +12,6 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Metadata é estampada no HTML estático, então não acompanha o idioma escolhido.
 export const metadata: Metadata = {
   title: "Simple Chatbot",
   description: "Local chat connected to Ollama",
@@ -21,7 +20,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      // Precisa acompanhar DEFAULT_LOCALE; `page.tsx` corrige após a hidratação.
       lang="pt"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >

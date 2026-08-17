@@ -50,7 +50,6 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
 
-  // Só acompanha a resposta se o usuário não tiver rolado para cima.
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
@@ -62,7 +61,6 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
   }, [messages, stream]);
 
-  // O componente é remontado por chat (`key`), então sair dele cancela a geração.
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
@@ -102,13 +100,11 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
           controller.signal,
         );
 
-        // O modelo ainda está carregado agora, que é quando `/api/ps` sabe o contexto real.
         if (stats) {
           const contextWindow = await getContextWindow(baseUrl, chat.model).catch(() => undefined);
           stats = { ...stats, contextWindow };
         }
       } catch (e) {
-        // Abortar é uma ação do usuário: guarda o que já veio, sem marcar erro.
         if (!(e instanceof DOMException && e.name === "AbortError")) {
           setError(describeError(e));
         }
@@ -134,7 +130,6 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   const handleResend = async (message: Message) => {
     const index = messages.findIndex((m) => m.id === message.id);
     if (index === -1) return;
-    // Descarta a resposta anterior (e o que veio depois) antes de gerar de novo.
     const next = messages[index + 1];
     if (next) await deleteMessagesFrom(chat.id, next.createdAt);
     await run(messages.slice(0, index + 1));

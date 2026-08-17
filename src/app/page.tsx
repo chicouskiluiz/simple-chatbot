@@ -26,15 +26,12 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
 
   const chats = useLiveQuery(() => db.chats.orderBy("updatedAt").reverse().toArray(), [], []);
-  // Sem seleção explícita, abre o chat mais recente em vez de uma tela vazia.
   const activeChat = chats.find((c) => c.id === selectedId) ?? chats[0] ?? null;
 
-  // O HTML estático nasce com `lang` fixo; o idioma escolhido corrige isso.
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  // Busca os modelos disponíveis; trocar o endereço descarta a busca anterior.
   useEffect(() => {
     const controller = new AbortController();
     listModels(settings.baseUrl, controller.signal)

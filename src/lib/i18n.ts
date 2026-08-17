@@ -5,7 +5,6 @@ import { en } from "./locales/en";
 import { pt, type MessageKey, type Messages } from "./locales/pt";
 import { createStore } from "./store";
 
-/** Idiomas oferecidos, com o rótulo que aparece no seletor. */
 export const LOCALES = {
   pt: "Português",
   en: "English",
@@ -13,18 +12,15 @@ export const LOCALES = {
 
 export type Locale = keyof typeof LOCALES;
 
-/** Idioma do HTML estático — trocar isto pede trocar `lang` em `layout.tsx`. */
 export const DEFAULT_LOCALE: Locale = "pt";
 
 const DICTIONARIES: Record<Locale, Messages> = { pt, en };
 
-/** `pt-BR`, `pt`, `PT` → `pt`. */
 export function toLocale(tag: string | undefined | null): Locale | null {
   const base = tag?.toLowerCase().split("-")[0];
   return base && base in LOCALES ? (base as Locale) : null;
 }
 
-/** Na primeira visita, segue o idioma do navegador. */
 function detect(): Locale {
   if (typeof navigator === "undefined") return DEFAULT_LOCALE;
   for (const tag of navigator.languages ?? [navigator.language]) {
@@ -60,7 +56,6 @@ export function useLocale() {
   return { locale, setLocale };
 }
 
-/** Hook de tradução: `t("chat.thinking")`, `t("error.status", { status: 404 })`. */
 export function useT(): Translate {
   const { locale } = useLocale();
   return useCallback<Translate>((key, params) => translate(locale, key, params), [locale]);

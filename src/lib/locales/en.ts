@@ -1,6 +1,5 @@
 import type { Messages } from "./pt";
 
-// Tipado como `Messages`: faltando uma chave, o build quebra.
 export const en: Messages = {
   "sidebar.newChat": "+ New chat",
   "sidebar.empty": "No chats yet.",

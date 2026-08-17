@@ -15,7 +15,6 @@ export function ChatHeader({ chat, models }: ChatHeaderProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(chat.systemPrompt);
 
-  // O rascunho parte do valor salvo toda vez que o editor abre.
   const toggleEditor = () => {
     if (!editing) setDraft(chat.systemPrompt);
     setEditing((v) => !v);
@@ -26,7 +25,6 @@ export function ChatHeader({ chat, models }: ChatHeaderProps) {
     setEditing(false);
   };
 
-  // Modelo do chat pode não existir mais no servidor; ainda assim ele aparece na lista.
   const modelOptions = models.some((m) => m.name === chat.model)
     ? models.map((m) => m.name)
     : [chat.model, ...models.map((m) => m.name)].filter(Boolean);

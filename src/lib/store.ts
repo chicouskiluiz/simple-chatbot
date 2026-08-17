@@ -1,10 +1,3 @@
-/**
- * Store de preferências fora do React, persistida em `localStorage` e lida via
- * `useSyncExternalStore`.
- *
- * O HTML estático é gerado sem `localStorage`, então `getServerSnapshot`
- * devolve sempre os defaults; o valor real entra depois da hidratação.
- */
 export interface PersistentStore<T extends object> {
   subscribe: (onChange: () => void) => () => void;
   getSnapshot: () => T;
@@ -15,7 +8,6 @@ export interface PersistentStore<T extends object> {
 export function createStore<T extends object>(
   storageKey: string,
   defaults: T,
-  /** Corrige o que veio do disco (valores inválidos, versões antigas, defaults dinâmicos). */
   normalize: (stored: Partial<T>) => T = (stored) => ({ ...defaults, ...stored }),
 ): PersistentStore<T> {
   const listeners = new Set<() => void>();
@@ -39,7 +31,6 @@ export function createStore<T extends object>(
     },
 
     getSnapshot() {
-      // A referência precisa ser estável entre chamadas, senão o React re-renderiza sem parar.
       snapshot ??= read();
       return snapshot;
     },
@@ -52,9 +43,7 @@ export function createStore<T extends object>(
       snapshot = { ...this.getSnapshot(), ...changes };
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(snapshot));
-      } catch {
-        // Sem localStorage (aba privada, cota cheia): segue só em memória.
-      }
+      } catch {}
       for (const listener of listeners) listener();
     },
   };

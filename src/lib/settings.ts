@@ -6,7 +6,6 @@ import { createStore } from "./store";
 export interface Settings {
   baseUrl: string;
   defaultModel: string;
-  /** Vazio significa "usar o prompt padrão traduzido" (`prompt.default`). */
   defaultSystemPrompt: string;
 }
 

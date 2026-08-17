@@ -27,11 +27,6 @@ interface ChatStreamChunk {
   error?: string;
 }
 
-/**
- * Números de desempenho do chunk final (`done: true`). Durações vêm em
- * nanossegundos e todo campo é opcional — versões e modelos diferentes do
- * Ollama mandam subconjuntos distintos.
- */
 export interface ChatStats {
   model?: string;
   doneReason?: string;
@@ -41,7 +36,6 @@ export interface ChatStats {
   promptEvalDuration?: number;
   evalCount?: number;
   evalDuration?: number;
-  /** Tokens que cabem no contexto desta instância do modelo (veja `getContextWindow`). */
   contextWindow?: number;
 }
 
@@ -59,21 +53,10 @@ function toStats(chunk: ChatStreamChunk): ChatStats {
 }
 
 export interface StreamDelta {
-  /** Texto novo da resposta visível. */
   content: string;
-  /** Texto novo do bloco de raciocínio. */
   thinking: string;
 }
 
-/**
- * Falha identificada por código, não por texto: este módulo não fala com o
- * React, então quem renderiza é que traduz (`useDescribeError`).
- *
- * - `unreachable`: o fetch nem chegou ao servidor (host fora do ar ou CORS).
- * - `status`: resposta HTTP de erro, sem detalhe do Ollama.
- * - `empty`: resposta sem corpo para ler o stream.
- * - `server`: o Ollama explicou o erro; a mensagem dele já vem pronta.
- */
 export type OllamaErrorCode = "unreachable" | "status" | "empty" | "server";
 
 export class OllamaError extends Error {
@@ -96,7 +79,6 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
   try {
     res = await fetch(url, init);
   } catch (error) {
-    // Abortar é uma ação do usuário, não uma falha de rede.
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new OllamaError("unreachable");
   }
@@ -122,20 +104,8 @@ export async function listModels(baseUrl: string, signal?: AbortSignal): Promise
   return data.models ?? [];
 }
 
-/** Um valor por modelo basta: o contexto não muda entre gerações. */
 const contextWindows = new Map<string, number>();
 
-/**
- * Quantos tokens cabem no contexto do modelo, de verdade.
- *
- * `/api/ps` é a fonte confiável: devolve o contexto da instância que está
- * carregada agora — e logo depois de uma resposta ela sempre está. Só quando o
- * modelo já saiu da memória caímos no `num_ctx` do Modelfile via `/api/show`.
- *
- * O `context_length` que aparece em `/api/tags` e no `model_info` é o teto da
- * arquitetura (262144 num Qwen3.5 rodando com num_ctx 16384), então serviria
- * apenas para inflar a porcentagem. Não use.
- */
 export async function getContextWindow(
   baseUrl: string,
   model: string,
@@ -145,8 +115,6 @@ export async function getContextWindow(
   const cached = contextWindows.get(cacheKey);
   if (cached) return cached;
 
-  // Cada fonte pode faltar (endpoint ausente num Ollama antigo, modelo descarregado,
-  // Modelfile sem num_ctx), então uma falhar precisa levar à próxima, não abortar tudo.
   const found =
     (await orUndefined(fromRunning(baseUrl, model, signal))) ??
     (await orUndefined(fromModelfile(baseUrl, model, signal)));
@@ -173,18 +141,10 @@ async function fromModelfile(baseUrl: string, model: string, signal?: AbortSigna
     signal,
   });
   const data = (await res.json()) as { parameters?: string };
-  // `parameters` é o texto do Modelfile: linhas "chave   valor".
   const match = data.parameters?.match(/^\s*num_ctx\s+(\d+)/m);
   return match ? Number(match[1]) : undefined;
 }
 
-/**
- * Separa `<think>…</think>` do texto conforme ele chega.
- *
- * Modelos que expõem a capability `thinking` mandam o raciocínio num campo
- * próprio, mas vários emitem a tag no meio do conteúdo — e a tag pode ser
- * cortada entre dois chunks do stream, então o que sobra fica pendente.
- */
 class ThinkTagSplitter {
   private buffer = "";
   private inside = false;
@@ -199,7 +159,6 @@ class ThinkTagSplitter {
       const at = this.buffer.indexOf(tag);
 
       if (at === -1) {
-        // Segura o final do buffer que ainda pode virar uma tag partida ao meio.
         const keep = partialTagLength(this.buffer, tag);
         const flushable = this.buffer.slice(0, this.buffer.length - keep);
         this.buffer = this.buffer.slice(this.buffer.length - keep);
@@ -218,7 +177,6 @@ class ThinkTagSplitter {
     return { content, thinking };
   }
 
-  /** Devolve o que ficou pendente quando o stream termina. */
   flush(): StreamDelta {
     const rest = this.buffer;
     this.buffer = "";
@@ -226,7 +184,6 @@ class ThinkTagSplitter {
   }
 }
 
-/** Maior sufixo de `text` que é prefixo de `tag` (ex.: "…</thi" com tag "</think>"). */
 function partialTagLength(text: string, tag: string) {
   const max = Math.min(text.length, tag.length - 1);
   for (let len = max; len > 0; len--) {
@@ -235,7 +192,6 @@ function partialTagLength(text: string, tag: string) {
   return 0;
 }
 
-/** Devolve as métricas do chunk final, quando o Ollama as manda. */
 export async function streamChat(
   baseUrl: string,
   model: string,
@@ -266,7 +222,7 @@ export async function streamChat(
     try {
       chunk = JSON.parse(trimmed) as ChatStreamChunk;
     } catch {
-      return; // Linha incompleta ou ruído: ignora.
+      return;
     }
 
     if (chunk.error) throw new OllamaError("server", undefined, chunk.error);

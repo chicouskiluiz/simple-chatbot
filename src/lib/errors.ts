@@ -4,7 +4,6 @@ import { useCallback } from "react";
 import { useT } from "./i18n";
 import { OllamaError } from "./ollama";
 
-/** Traduz uma falha para o idioma atual; erros vindos do Ollama passam intactos. */
 export function useDescribeError() {
   const t = useT();
 

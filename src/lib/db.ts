@@ -5,7 +5,6 @@ export type Role = "user" | "assistant";
 
 export interface Chat {
   id: string;
-  /** Vazio até a primeira mensagem; a UI mostra `chat.untitled` no lugar. */
   title: string;
   systemPrompt: string;
   model: string;
@@ -18,9 +17,7 @@ export interface Message {
   chatId: string;
   role: Role;
   content: string;
-  /** Bloco de raciocínio, quando o modelo devolve um separado da resposta. */
   thinking?: string;
-  /** Desempenho da geração; ausente em respostas interrompidas e em mensagens antigas. */
   stats?: ChatStats;
   createdAt: number;
 }
@@ -94,7 +91,6 @@ export async function deleteMessage(messageId: string) {
   await db.messages.delete(messageId);
 }
 
-/** Remove a mensagem e todas as posteriores do mesmo chat (usado ao reenviar). */
 export async function deleteMessagesFrom(chatId: string, createdAt: number) {
   await db.messages
     .where("[chatId+createdAt]")
@@ -102,7 +98,6 @@ export async function deleteMessagesFrom(chatId: string, createdAt: number) {
     .delete();
 }
 
-/** Deriva um título curto a partir da primeira pergunta do usuário. */
 export function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
   if (clean.length <= 40) return clean;

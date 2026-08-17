@@ -5,10 +5,8 @@ import { useLocale, useT, type Translate } from "@/lib/i18n";
 import type { ChatStats } from "@/lib/ollama";
 
 const PANEL_WIDTH = 264;
-/** Altura estimada do painel cheio: decide se ele ainda cabe abaixo do ícone. */
 const PANEL_HEIGHT = 320;
 
-/** Nanossegundos → `840 ms` / `1,59 s`. */
 function formatDuration(locale: string, ns: number | undefined) {
   if (ns == null) return null;
   const ms = ns / 1e6;
@@ -20,10 +18,6 @@ function formatCount(locale: string, count: number | undefined) {
   return count == null ? null : count.toLocaleString(locale);
 }
 
-/**
- * Quanto da janela de contexto a conversa ocupava ao fim desta resposta:
- * o prompt inteiro (histórico + system prompt) mais o que foi gerado.
- */
 function contextUsage(stats: ChatStats) {
   if (!stats.contextWindow) return null;
   const used = (stats.promptEvalCount ?? 0) + (stats.evalCount ?? 0);
@@ -31,7 +25,6 @@ function contextUsage(stats: ChatStats) {
   return { used, total: stats.contextWindow, ratio: used / stats.contextWindow };
 }
 
-/** Tokens por segundo da geração — a medida que diz se o modelo está rápido. */
 function formatSpeed(locale: string, t: Translate, stats: ChatStats) {
   if (!stats.evalCount || !stats.evalDuration) return null;
   const perSecond = stats.evalCount / (stats.evalDuration / 1e9);
@@ -51,7 +44,6 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
   const { locale } = useLocale();
   const [anchor, setAnchor] = useState<Anchor | null>(null);
 
-  // Rolar a lista deixaria o painel parado no lugar errado, já que ele é `fixed`.
   useEffect(() => {
     if (!anchor) return;
     const close = () => setAnchor(null);
@@ -61,7 +53,6 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
 
   const open = (element: HTMLElement) => {
     const rect = element.getBoundingClientRect();
-    // Abre para baixo, onde costuma haver espaço vazio, em vez de cobrir a resposta.
     const below = window.innerHeight - rect.bottom > PANEL_HEIGHT;
     setAnchor({
       left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8)),
@@ -72,7 +63,6 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
 
   const speed = formatSpeed(locale, t, stats);
   const context = contextUsage(stats);
-  // Perto do limite, o Ollama começa a descartar o início da conversa.
   const contextTone =
     context && context.ratio >= 0.9
       ? { bar: "bg-red-500", text: "text-red-400" }
@@ -111,7 +101,6 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
       {anchor && (
         <div
           role="tooltip"
-          // `fixed` para o painel não ser cortado pela lista de mensagens, que tem overflow.
           style={{
             left: anchor.left,
             top: anchor.top,

@@ -15,7 +15,6 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Cresce com o conteúdo até um limite, como num chat comum.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;

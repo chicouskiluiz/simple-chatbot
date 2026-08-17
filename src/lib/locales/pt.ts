@@ -1,9 +1,3 @@
-/**
- * Dicionário de referência: as chaves definidas aqui são o contrato que os
- * outros idiomas precisam cumprir (veja `Messages` em `./en.ts`).
- *
- * `{algo}` é substituído pelos params passados ao `t()`.
- */
 export const pt = {
   "sidebar.newChat": "+ Novo chat",
   "sidebar.empty": "Nenhum chat ainda.",
@@ -70,8 +64,6 @@ export const pt = {
   "error.empty": "Resposta do Ollama veio sem corpo",
 } as const;
 
-/** Todas as chaves de tradução do app. */
 export type MessageKey = keyof typeof pt;
 
-/** Um idioma completo: precisa cobrir exatamente as chaves acima. */
 export type Messages = Record<MessageKey, string>;

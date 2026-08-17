@@ -45,7 +45,6 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
     }
   };
 
-  // A lista de modelos se refaz sozinha quando o endereço muda.
   const handleSave = () => {
     setLocale(draftLocale);
     onSave({ baseUrl: baseUrl.trim(), defaultModel, defaultSystemPrompt });
@@ -134,7 +133,6 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
               value={defaultSystemPrompt}
               onChange={(e) => setDefaultSystemPrompt(e.target.value)}
               rows={4}
-              // Vazio = usa o prompt padrão do idioma, que o placeholder mostra.
               placeholder={t("prompt.default")}
               className="w-full resize-y rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-zinc-500"
             />
