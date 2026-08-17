@@ -39,6 +39,7 @@ export const pt = {
   "composer.placeholder": "Envie uma mensagem…",
   "composer.placeholderDisabled": "Configure o Ollama para começar",
   "composer.send": "Enviar (Enter)",
+  "composer.continue": "Continuar",
   "composer.stop": "Parar geração",
   "composer.hint": "Enter envia · Shift+Enter quebra linha",
 
@@ -60,6 +61,8 @@ export const pt = {
   "common.save": "Salvar",
 
   "prompt.default": "Você é um assistente prestativo. Responda de forma clara e direta.",
+  "prompt.continue":
+    "Continue de onde parou, sem repetir o que já foi dito e sem comentar esta instrução.",
 
   "error.unreachable":
     "Não foi possível alcançar o Ollama. Confira o endereço, se o serviço está no ar e se OLLAMA_ORIGINS permite este navegador.",

@@ -70,13 +70,18 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   }, []);
 
   const run = useCallback(
-    async (history: Message[]) => {
+    async (history: Message[], continuation = false) => {
       const payload: ChatMessage[] = [];
       if (chat.systemPrompt.trim()) {
         payload.push({ role: "system", content: chat.systemPrompt });
       }
       for (const m of history) {
         payload.push({ role: m.role, content: m.content });
+      }
+      // Never stored: it tells the model to move on, and keeps the payload from ending
+      // on two assistant messages, which Ollama rejects with a 400.
+      if (continuation) {
+        payload.push({ role: "user", content: t("prompt.continue") });
       }
 
       const controller = new AbortController();
@@ -117,7 +122,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         }
       }
     },
-    [baseUrl, chat.id, chat.model, chat.systemPrompt, describeError],
+    [baseUrl, chat.id, chat.model, chat.systemPrompt, describeError, t],
   );
 
   const handleSend = async (text: string) => {
@@ -145,6 +150,10 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     if (!window.confirm(t(confirmKey, { count }))) return;
 
     await deleteMessagesFrom(chat.id, next.createdAt);
+  };
+
+  const handleContinue = async () => {
+    await run(messages, true);
   };
 
   const stop = () => abortRef.current?.abort();
@@ -205,7 +214,9 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
       <Composer
         disabled={noModel}
         streaming={!!stream}
+        canContinue={messages.length > 0}
         onSend={handleSend}
+        onContinue={handleContinue}
         onStop={stop}
       />
     </div>

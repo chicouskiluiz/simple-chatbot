@@ -108,6 +108,23 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 User bubbles carry no buttons, tooltips or hover affordances at all: every action lives on the
 answers. Reverting is what rewinds a conversation, so there is no per-question resend.
 
+The composer's action button has three states: stop while streaming, **Continue** when the field is
+empty and the chat already has messages, and send otherwise. Continue appends another answer — it
+does not replace the last one (that is regenerate). An empty chat keeps the disabled send button,
+since there is nothing to continue from.
+
+Continue appends `prompt.continue` to the payload as a `user` message that is **never stored**, so
+it stays out of the chat and out of IndexedDB. It carries its weight twice:
+
+- Without it the model mostly repeats its last answer, because the history ends on its own turn and
+  nothing asks it to move on.
+- Ollama rejects a payload whose last messages are two or more `assistant` turns —
+  `Cannot have 2 or more assistant messages at the end of the list.`, HTTP 400. Continuing twice in
+  a row builds exactly that, so the trailing `user` message is what keeps the request valid.
+
+Both were reproduced against the real server before the fix, and the three-answer chain was verified
+after it.
+
 ### Icons
 
 `lucide-react`, imported per icon (`import { RotateCcw } from "lucide-react"`) so tree shaking keeps

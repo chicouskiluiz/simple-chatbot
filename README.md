@@ -13,6 +13,8 @@ machine's own IndexedDB.
   model's context window the conversation is using
 - Regenerate the last answer, or roll the chat back to an earlier answer (every action lives on the
   answers; your own messages carry no buttons)
+- **Continue**: with the input empty, the send button becomes Continue, which asks the model for
+  another answer without you typing anything
 - English and Brazilian Portuguese, switchable in settings
 
 ## Language

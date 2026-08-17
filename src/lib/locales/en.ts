@@ -41,6 +41,7 @@ export const en: Messages = {
   "composer.placeholder": "Send a message…",
   "composer.placeholderDisabled": "Configure Ollama to get started",
   "composer.send": "Send (Enter)",
+  "composer.continue": "Continue",
   "composer.stop": "Stop generating",
   "composer.hint": "Enter sends · Shift+Enter adds a line break",
 
@@ -62,6 +63,8 @@ export const en: Messages = {
   "common.save": "Save",
 
   "prompt.default": "You are a helpful assistant. Answer clearly and to the point.",
+  "prompt.continue":
+    "Continue from where you left off, without repeating what was already said and without commenting on this instruction.",
 
   "error.unreachable":
     "Could not reach Ollama. Check the address, whether the service is up, and whether OLLAMA_ORIGINS allows this browser.",
