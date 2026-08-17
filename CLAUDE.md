@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A single-page chat UI that talks **directly from the browser** to an Ollama server on the local
+network. There is no backend of our own and no API route — `output: "export"` in `next.config.ts`
+means `next build` emits static HTML/JS into `out/`. Anything that needs a server is off the table.
+
+## Commands
+
+Next 16 requires Node >= 20.9; verified on 22.18.0 and 24.19.0. The machine's nvm `default` is
+16.19.1, which is too old, so always switch first:
+
+```bash
+nvm use           # reads .nvmrc; or: export PATH="$HOME/.nvm/versions/node/v24.19.0/bin:$PATH"
+npm run dev       # dev server on http://localhost:3000
+npm run build     # static export into out/
+npm run lint      # eslint (flat config, eslint-config-next)
+npx tsc --noEmit  # type check
+```
+
+There is no test suite.
+
+`npm run lint` runs the React Compiler rules that ship with Next 16. They reject `setState` called
+synchronously in an effect body and impure calls (`Date.now()`, `Math.random()`) during render — so
+prefer deriving state during render, remounting via `key`, or `useSyncExternalStore` over the
+"sync state in an effect" pattern. `src/lib/settings.ts` is the reference example.
+
+## Architecture
+
+- `src/lib/ollama.ts` — the only code that talks to Ollama. `streamChat` reads the NDJSON stream
+  from `/api/chat` line by line. `ThinkTagSplitter` pulls `<think>…</think>` out of the content as
+  it arrives (tags can be split across chunks, so a partial tail stays buffered); models that
+  expose the `thinking` capability send it in its own field instead, and both paths feed the same
+  `StreamDelta`.
+- `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`
+  and `model` live **on the chat row**, which is what makes them per-conversation.
+- `src/lib/settings.ts` — `baseUrl`, default model and default system prompt in `localStorage`,
+  read through `useSyncExternalStore`. The server snapshot must stay `DEFAULT_SETTINGS`, otherwise
+  the static HTML and the hydrated client disagree.
+- `src/app/page.tsx` — owns chat selection and the model list. `ChatView` is keyed by chat id, so
+  switching chats remounts it and the unmount cleanup aborts any in-flight generation.
+- `src/components/ChatView.tsx` — send/stream/stop/resend. Streaming text lives in component state
+  and is only written to Dexie once the stream ends (including on abort, so a stopped answer is
+  kept).
+
+## Ollama connectivity
+
+The browser makes a cross-origin request to the Ollama host, so the server must allow this origin
+via `OLLAMA_ORIGINS` (and `OLLAMA_HOST=0.0.0.0` to be reachable at all). The default `baseUrl` is
+`http://192.168.1.4:11434`. When a request fails with `Failed to fetch`, that is almost always CORS
+or the host being down — `describeError` in `src/components/SettingsDialog.tsx` says so to the user.
+
+Browsers block requests from an `https://` page to an `http://` Ollama (mixed content), so this app
+is meant to be served over `http://` or `file://`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
