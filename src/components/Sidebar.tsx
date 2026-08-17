@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, Settings, X } from "lucide-react";
 import { useState } from "react";
 import { db, deleteChat, updateChat, type Chat } from "@/lib/db";
 import { useT } from "@/lib/i18n";
@@ -117,14 +117,17 @@ export function Sidebar({
       <div className="border-t border-zinc-800 p-3">
         <button
           onClick={onOpenSettings}
+          aria-label={t("settings.title")}
+          title={connection.label}
           className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
         >
+          <Settings size={16} className="shrink-0" />
+          <span className="flex-1 truncate">{t("settings.title")}</span>
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${
               connection.ok ? "bg-emerald-500" : "bg-red-500"
             }`}
           />
-          <span className="truncate">{connection.label}</span>
         </button>
       </div>
     </aside>
