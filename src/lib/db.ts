@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { ChatStats } from "./ollama";
 
 export type Role = "user" | "assistant";
 
@@ -19,6 +20,8 @@ export interface Message {
   content: string;
   /** Bloco de raciocínio, quando o modelo devolve um separado da resposta. */
   thinking?: string;
+  /** Desempenho da geração; ausente em respostas interrompidas e em mensagens antigas. */
+  stats?: ChatStats;
   createdAt: number;
 }
 
@@ -67,14 +70,15 @@ export async function addMessage(
   chatId: string,
   role: Role,
   content: string,
-  thinking?: string,
+  extra?: { thinking?: string; stats?: ChatStats },
 ): Promise<Message> {
   const message: Message = {
     id: newId(),
     chatId,
     role,
     content,
-    thinking,
+    thinking: extra?.thinking,
+    stats: extra?.stats,
     createdAt: Date.now(),
   };
   await db.messages.add(message);

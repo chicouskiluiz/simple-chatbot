@@ -14,9 +14,46 @@ export interface ChatMessage {
 }
 
 interface ChatStreamChunk {
+  model?: string;
   message?: { role: string; content?: string; thinking?: string };
   done?: boolean;
+  done_reason?: string;
+  total_duration?: number;
+  load_duration?: number;
+  prompt_eval_count?: number;
+  prompt_eval_duration?: number;
+  eval_count?: number;
+  eval_duration?: number;
   error?: string;
+}
+
+/**
+ * Números de desempenho do chunk final (`done: true`). Durações vêm em
+ * nanossegundos e todo campo é opcional — versões e modelos diferentes do
+ * Ollama mandam subconjuntos distintos.
+ */
+export interface ChatStats {
+  model?: string;
+  doneReason?: string;
+  totalDuration?: number;
+  loadDuration?: number;
+  promptEvalCount?: number;
+  promptEvalDuration?: number;
+  evalCount?: number;
+  evalDuration?: number;
+}
+
+function toStats(chunk: ChatStreamChunk): ChatStats {
+  return {
+    model: chunk.model,
+    doneReason: chunk.done_reason,
+    totalDuration: chunk.total_duration,
+    loadDuration: chunk.load_duration,
+    promptEvalCount: chunk.prompt_eval_count,
+    promptEvalDuration: chunk.prompt_eval_duration,
+    evalCount: chunk.eval_count,
+    evalDuration: chunk.eval_duration,
+  };
 }
 
 export interface StreamDelta {
@@ -140,13 +177,14 @@ function partialTagLength(text: string, tag: string) {
   return 0;
 }
 
+/** Devolve as métricas do chunk final, quando o Ollama as manda. */
 export async function streamChat(
   baseUrl: string,
   model: string,
   messages: ChatMessage[],
   onDelta: (delta: StreamDelta) => void,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<ChatStats | undefined> {
   const res = await request(joinUrl(baseUrl, "/api/chat"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -160,6 +198,7 @@ export async function streamChat(
   const decoder = new TextDecoder();
   const splitter = new ThinkTagSplitter();
   let buffer = "";
+  let stats: ChatStats | undefined;
 
   const handleLine = (line: string) => {
     const trimmed = line.trim();
@@ -173,6 +212,7 @@ export async function streamChat(
     }
 
     if (chunk.error) throw new OllamaError("server", undefined, chunk.error);
+    if (chunk.done) stats = toStats(chunk);
 
     const raw = chunk.message?.content ?? "";
     const delta = splitter.push(raw);
@@ -194,6 +234,8 @@ export async function streamChat(
 
     const rest = splitter.flush();
     if (rest.content || rest.thinking) onDelta(rest);
+
+    return stats;
   } finally {
     reader.cancel().catch(() => {});
   }

@@ -16,7 +16,7 @@ import {
   type Chat,
   type Message,
 } from "@/lib/db";
-import { streamChat, type ChatMessage, type OllamaModel } from "@/lib/ollama";
+import { streamChat, type ChatMessage, type ChatStats, type OllamaModel } from "@/lib/ollama";
 
 interface ChatViewProps {
   chat: Chat;
@@ -81,9 +81,10 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
 
       let content = "";
       let thinking = "";
+      let stats: ChatStats | undefined;
 
       try {
-        await streamChat(
+        stats = await streamChat(
           baseUrl,
           chat.model,
           payload,
@@ -103,7 +104,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         abortRef.current = null;
         setStream(null);
         if (content.trim() || thinking.trim()) {
-          await addMessage(chat.id, "assistant", content, thinking || undefined);
+          await addMessage(chat.id, "assistant", content, { thinking: thinking || undefined, stats });
         }
       }
     },

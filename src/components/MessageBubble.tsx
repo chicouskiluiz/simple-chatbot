@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/lib/db";
 import { useT } from "@/lib/i18n";
+import { MessageStats } from "./MessageStats";
 
 interface MessageBubbleProps {
   message: Message;
@@ -61,6 +62,8 @@ export function MessageBubble({ message, streaming, onResend }: MessageBubblePro
           <span className="ml-0.5 inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-zinc-400" />
         )}
       </div>
+
+      {message.stats && <MessageStats stats={message.stats} />}
     </div>
   );
 }

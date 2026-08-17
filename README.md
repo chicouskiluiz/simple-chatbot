@@ -9,6 +9,7 @@ machine's own IndexedDB.
 - **Per-chat system prompt**, editable at any time
 - Model picked per chat, from whatever Ollama has installed
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
+- Per-answer performance stats (tokens/s, token counts, timings) behind an ⓘ tooltip
 - Resend from any of your messages, discarding everything that came after it
 - English and Brazilian Portuguese, switchable in settings
 

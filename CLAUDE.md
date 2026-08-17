@@ -36,7 +36,9 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   expose the `thinking` capability send it in its own field instead, and both paths feed the same
   `StreamDelta`.
 - `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`
-  and `model` live **on the chat row**, which is what makes them per-conversation.
+  and `model` live **on the chat row**, which is what makes them per-conversation. `Message.stats`
+  holds the timings from the stream's final chunk; it is optional because messages written before
+  it existed — and answers stopped mid-stream — have none, so every reader must handle its absence.
 - `src/lib/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
   settings and locale. `getServerSnapshot` must keep returning the defaults, otherwise the static
   HTML and the hydrated client disagree; `getSnapshot` must return a stable reference or React
