@@ -4,6 +4,7 @@ export type Role = "user" | "assistant";
 
 export interface Chat {
   id: string;
+  /** Vazio até a primeira mensagem; a UI mostra `chat.untitled` no lugar. */
   title: string;
   systemPrompt: string;
   model: string;
@@ -33,19 +34,16 @@ db.version(1).stores({
 
 export { db };
 
-export const DEFAULT_SYSTEM_PROMPT =
-  "Você é um assistente prestativo. Responda de forma clara e direta.";
-
 function newId() {
   return crypto.randomUUID();
 }
 
-export async function createChat(model: string, systemPrompt?: string): Promise<Chat> {
+export async function createChat(model: string, systemPrompt: string): Promise<Chat> {
   const now = Date.now();
   const chat: Chat = {
     id: newId(),
-    title: "Novo chat",
-    systemPrompt: systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
+    title: "",
+    systemPrompt,
     model,
     createdAt: now,
     updatedAt: now,
@@ -103,6 +101,6 @@ export async function deleteMessagesFrom(chatId: string, createdAt: number) {
 /** Deriva um título curto a partir da primeira pergunta do usuário. */
 export function titleFrom(text: string) {
   const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= 40) return clean || "Novo chat";
+  if (clean.length <= 40) return clean;
   return `${clean.slice(0, 40).trimEnd()}…`;
 }

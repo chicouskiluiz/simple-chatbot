@@ -26,20 +26,59 @@ export interface StreamDelta {
   thinking: string;
 }
 
+/**
+ * Falha identificada por código, não por texto: este módulo não fala com o
+ * React, então quem renderiza é que traduz (`useDescribeError`).
+ *
+ * - `unreachable`: o fetch nem chegou ao servidor (host fora do ar ou CORS).
+ * - `status`: resposta HTTP de erro, sem detalhe do Ollama.
+ * - `empty`: resposta sem corpo para ler o stream.
+ * - `server`: o Ollama explicou o erro; a mensagem dele já vem pronta.
+ */
+export type OllamaErrorCode = "unreachable" | "status" | "empty" | "server";
+
+export class OllamaError extends Error {
+  constructor(
+    readonly code: OllamaErrorCode,
+    readonly status?: number,
+    message?: string,
+  ) {
+    super(message ?? code);
+    this.name = "OllamaError";
+  }
+}
+
 function joinUrl(baseUrl: string, path: string) {
   return `${baseUrl.replace(/\/+$/, "")}${path}`;
 }
 
+async function request(url: string, init?: RequestInit): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(url, init);
+  } catch (error) {
+    // Abortar é uma ação do usuário, não uma falha de rede.
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new OllamaError("unreachable");
+  }
+
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).trim();
+    throw detail
+      ? new OllamaError("server", res.status, detail)
+      : new OllamaError("status", res.status);
+  }
+  return res;
+}
+
 export async function getVersion(baseUrl: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(joinUrl(baseUrl, "/api/version"), { signal });
-  if (!res.ok) throw new Error(`Ollama respondeu ${res.status}`);
+  const res = await request(joinUrl(baseUrl, "/api/version"), { signal });
   const data = (await res.json()) as { version: string };
   return data.version;
 }
 
 export async function listModels(baseUrl: string, signal?: AbortSignal): Promise<OllamaModel[]> {
-  const res = await fetch(joinUrl(baseUrl, "/api/tags"), { signal });
-  if (!res.ok) throw new Error(`Ollama respondeu ${res.status}`);
+  const res = await request(joinUrl(baseUrl, "/api/tags"), { signal });
   const data = (await res.json()) as { models?: OllamaModel[] };
   return data.models ?? [];
 }
@@ -108,18 +147,14 @@ export async function streamChat(
   onDelta: (delta: StreamDelta) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const res = await fetch(joinUrl(baseUrl, "/api/chat"), {
+  const res = await request(joinUrl(baseUrl, "/api/chat"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ model, messages, stream: true }),
     signal,
   });
 
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    throw new Error(detail.trim() || `Ollama respondeu ${res.status}`);
-  }
-  if (!res.body) throw new Error("Resposta do Ollama veio sem corpo");
+  if (!res.body) throw new OllamaError("empty");
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -137,7 +172,7 @@ export async function streamChat(
       return; // Linha incompleta ou ruído: ignora.
     }
 
-    if (chunk.error) throw new Error(chunk.error);
+    if (chunk.error) throw new OllamaError("server", undefined, chunk.error);
 
     const raw = chunk.message?.content ?? "";
     const delta = splitter.push(raw);

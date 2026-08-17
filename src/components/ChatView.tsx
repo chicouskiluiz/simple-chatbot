@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
-import { describeError } from "./SettingsDialog";
+import { useDescribeError } from "@/lib/errors";
+import { useT } from "@/lib/i18n";
 import {
   addMessage,
   db,
@@ -29,6 +30,8 @@ interface StreamState {
 }
 
 export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
+  const t = useT();
+  const describeError = useDescribeError();
   const messages = useLiveQuery(
     () => db.messages.where("chatId").equals(chat.id).sortBy("createdAt"),
     [chat.id],
@@ -104,7 +107,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         }
       }
     },
-    [baseUrl, chat.id, chat.model, chat.systemPrompt],
+    [baseUrl, chat.id, chat.model, chat.systemPrompt, describeError],
   );
 
   const handleSend = async (text: string) => {
@@ -135,10 +138,8 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           {messages.length === 0 && !stream && (
             <div className="py-16 text-center text-sm text-zinc-600">
-              <p>Chat vazio. Mande a primeira mensagem.</p>
-              <p className="mt-2">
-                O system prompt deste chat pode ser ajustado no botão lá em cima.
-              </p>
+              <p>{t("chat.emptyTitle")}</p>
+              <p className="mt-2">{t("chat.emptyHint")}</p>
             </div>
           )}
 

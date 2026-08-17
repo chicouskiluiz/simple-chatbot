@@ -1,22 +1,34 @@
 # simple-chatbot
 
-Interface de chat que conversa direto com um servidor [Ollama](https://ollama.com) na rede local.
-Roda inteiramente no navegador: não há backend, e os chats ficam salvos no IndexedDB da própria
-máquina.
+A chat interface that talks directly to an [Ollama](https://ollama.com) server on your local
+network. It runs entirely in the browser: there is no backend, and chats are stored in the
+machine's own IndexedDB.
 
-- Criar, renomear e excluir chats
-- Histórico salvo automaticamente, sobrevive a recarregar a página
-- **System prompt por chat**, editável a qualquer momento
-- Modelo escolhido por chat, entre os que o Ollama tem instalados
-- Resposta em streaming, com botão de parar e blocos de raciocínio (`<think>`) recolhidos
-- Reenviar a partir de qualquer mensagem sua, descartando o que veio depois
+- Create, rename and delete chats
+- History saved automatically, survives a page reload
+- **Per-chat system prompt**, editable at any time
+- Model picked per chat, from whatever Ollama has installed
+- Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
+- Resend from any of your messages, discarding everything that came after it
+- English and Brazilian Portuguese, switchable in settings
 
-## Requisitos
+## Language
 
-- Node 20.9 ou superior (testado no 22 e no 24) — `nvm use` lê o `.nvmrc`
-- Um Ollama acessível pela rede
+On the first visit the interface follows your browser's language, falling back to Portuguese. You
+can change it under **Settings → Idioma/Language**, and the choice is remembered.
 
-## Rodando
+Only the interface is translated. Chats keep the title and system prompt they were created with, so
+switching languages never rewrites your data.
+
+To add another language, copy `src/lib/locales/en.ts`, translate the values, and register it in
+`LOCALES` in `src/lib/i18n.ts`. TypeScript will point out any key you missed.
+
+## Requirements
+
+- Node 20.9 or newer (tested on 22 and 24) — `nvm use` reads `.nvmrc`
+- An Ollama instance reachable over the network
+
+## Running
 
 ```bash
 nvm use
@@ -24,19 +36,20 @@ npm install
 npm run dev
 ```
 
-Abra <http://localhost:3000>. O endereço do Ollama, o modelo padrão e o system prompt padrão ficam
-no botão de configurações, no rodapé da barra lateral. O padrão é `http://192.168.1.4:11434`.
+Open <http://localhost:3000>. The Ollama address, the default model and the default system prompt
+live behind the settings button at the bottom of the sidebar. The default is
+`http://192.168.1.4:11434`.
 
-Para gerar a versão estática (a pasta `out/` pode ser aberta por qualquer servidor de arquivos):
+To produce the static build (the `out/` folder can be served by any file server):
 
 ```bash
 npm run build
 ```
 
-## Configurando o Ollama
+## Configuring Ollama
 
-O navegador faz uma requisição cross-origin para o Ollama, então o servidor precisa aceitar essa
-origem. Na máquina que roda o Ollama:
+The browser makes a cross-origin request to Ollama, so the server has to accept that origin. On the
+machine running Ollama:
 
 ```bash
 # Linux (systemd): systemctl edit ollama.service
@@ -44,21 +57,21 @@ OLLAMA_HOST=0.0.0.0
 OLLAMA_ORIGINS=http://localhost:3000
 ```
 
-Se um pedido falhar com "Não foi possível alcançar o Ollama", é quase sempre uma dessas duas
-variáveis — ou o serviço fora do ar.
+When a request fails with "Não foi possível alcançar o Ollama", it is almost always one of those
+two variables — or the service being down.
 
-> Sirva a página por `http://` ou `file://`. Um site em `https://` não consegue chamar um Ollama em
-> `http://` (bloqueio de conteúdo misto do navegador).
+> Serve the page over `http://` or `file://`. A page on `https://` cannot call an Ollama on
+> `http://` (the browser's mixed-content block).
 
-## Onde ficam os dados
+## Where the data lives
 
-Tudo local, nada sai da sua máquina além das mensagens que vão para o Ollama:
+Everything stays local; nothing leaves your machine beyond the messages sent to Ollama:
 
-- Chats e mensagens: IndexedDB (`simple-chatbot`)
-- Configurações: `localStorage` (`simple-chatbot:settings`)
+- Chats and messages: IndexedDB (`simple-chatbot`)
+- Settings: `localStorage` (`simple-chatbot:settings`)
 
-Limpar os dados do site apaga o histórico.
+Clearing the site data wipes the history.
 
-## Licença
+## License
 
-MIT — veja [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

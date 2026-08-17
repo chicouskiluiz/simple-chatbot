@@ -37,14 +37,29 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   `StreamDelta`.
 - `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`
   and `model` live **on the chat row**, which is what makes them per-conversation.
-- `src/lib/settings.ts` — `baseUrl`, default model and default system prompt in `localStorage`,
-  read through `useSyncExternalStore`. The server snapshot must stay `DEFAULT_SETTINGS`, otherwise
-  the static HTML and the hydrated client disagree.
+- `src/lib/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
+  settings and locale. `getServerSnapshot` must keep returning the defaults, otherwise the static
+  HTML and the hydrated client disagree; `getSnapshot` must return a stable reference or React
+  re-renders forever.
+- `src/lib/settings.ts` — `baseUrl`, default model and default system prompt. An empty
+  `defaultSystemPrompt` means "use the translated `prompt.default`", which is what keeps a new
+  chat's prompt in the current language.
+- `src/lib/i18n.ts` + `src/lib/locales/` — translations. `pt.ts` is the contract: its keys define
+  `MessageKey`, and `en.ts` is typed as `Messages`, so a missing key fails the build. Adding a
+  language means adding a dictionary and an entry in `LOCALES`. On first visit the locale comes
+  from `navigator.languages`; after that it lives in `localStorage`.
 - `src/app/page.tsx` — owns chat selection and the model list. `ChatView` is keyed by chat id, so
   switching chats remounts it and the unmount cleanup aborts any in-flight generation.
 - `src/components/ChatView.tsx` — send/stream/stop/resend. Streaming text lives in component state
   and is only written to Dexie once the stream ends (including on abort, so a stopped answer is
   kept).
+
+Anything persisted stays in the language it was written in: a chat keeps the system prompt and the
+title it was created with. Only UI chrome follows the locale. A chat with no title yet stores `""`
+and renders `chat.untitled`, so an untouched chat still follows the current language.
+
+`src/lib/ollama.ts` has no access to React, so it throws `OllamaError` with a `code`; the UI turns
+that into text via `useDescribeError`. Never put user-facing English or Portuguese in that file.
 
 ## Ollama connectivity
 

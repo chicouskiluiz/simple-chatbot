@@ -4,6 +4,7 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/lib/db";
+import { useT } from "@/lib/i18n";
 
 interface MessageBubbleProps {
   message: Message;
@@ -12,6 +13,7 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message, streaming, onResend }: MessageBubbleProps) {
+  const t = useT();
   const [showThinking, setShowThinking] = useState(false);
   const isUser = message.role === "user";
 
@@ -21,7 +23,7 @@ export function MessageBubble({ message, streaming, onResend }: MessageBubblePro
         {onResend && (
           <button
             onClick={onResend}
-            title="Reenviar a partir daqui"
+            title={t("chat.resend")}
             className="self-center rounded p-1.5 text-zinc-600 opacity-0 transition hover:text-zinc-300 group-hover:opacity-100"
           >
             ↻
@@ -43,7 +45,7 @@ export function MessageBubble({ message, streaming, onResend }: MessageBubblePro
             className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-500 transition hover:text-zinc-300"
           >
             <span>{showThinking ? "▾" : "▸"}</span>
-            <span>Raciocínio</span>
+            <span>{t("chat.thinking")}</span>
           </button>
           {showThinking && (
             <p className="border-t border-zinc-800 px-3 py-2 text-sm whitespace-pre-wrap text-zinc-400">

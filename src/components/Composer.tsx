@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n";
 
 interface ComposerProps {
   disabled?: boolean;
@@ -10,6 +11,7 @@ interface ComposerProps {
 }
 
 export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps) {
+  const t = useT();
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -36,7 +38,7 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
           rows={1}
           value={text}
           disabled={disabled}
-          placeholder={disabled ? "Configure o Ollama para começar" : "Envie uma mensagem…"}
+          placeholder={t(disabled ? "composer.placeholderDisabled" : "composer.placeholder")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -49,7 +51,7 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
         {streaming ? (
           <button
             onClick={onStop}
-            title="Parar geração"
+            title={t("composer.stop")}
             className="rounded-lg bg-zinc-700 px-3 py-1.5 text-sm text-zinc-100 transition hover:bg-zinc-600"
           >
             ■
@@ -58,7 +60,7 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
           <button
             onClick={submit}
             disabled={disabled || !text.trim()}
-            title="Enviar (Enter)"
+            title={t("composer.send")}
             className="rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-900 transition hover:bg-white disabled:opacity-30"
           >
             ↑
@@ -66,7 +68,7 @@ export function Composer({ disabled, streaming, onSend, onStop }: ComposerProps)
         )}
       </div>
       <p className="mx-auto mt-1.5 max-w-3xl text-center text-xs text-zinc-600">
-        Enter envia · Shift+Enter quebra linha
+        {t("composer.hint")}
       </p>
     </div>
   );

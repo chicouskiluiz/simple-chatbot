@@ -3,6 +3,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useState } from "react";
 import { db, deleteChat, updateChat, type Chat } from "@/lib/db";
+import { useT } from "@/lib/i18n";
 
 interface SidebarProps {
   activeChatId: string | null;
@@ -19,25 +20,25 @@ export function Sidebar({
   onOpenSettings,
   connection,
 }: SidebarProps) {
+  const t = useT();
   const chats = useLiveQuery(() => db.chats.orderBy("updatedAt").reverse().toArray(), [], []);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
 
-  const startRename = (chat: Chat) => {
+  const startRename = (chat: Chat, title: string) => {
     setRenamingId(chat.id);
-    setDraftTitle(chat.title);
+    setDraftTitle(title);
   };
 
   const commitRename = async () => {
     if (!renamingId) return;
-    const title = draftTitle.trim();
-    if (title) await updateChat(renamingId, { title });
+    await updateChat(renamingId, { title: draftTitle.trim() });
     setRenamingId(null);
   };
 
-  const handleDelete = async (chat: Chat) => {
-    if (!window.confirm(`Excluir "${chat.title}"?`)) return;
-    await deleteChat(chat.id);
+  const handleDelete = async (title: string, chatId: string) => {
+    if (!window.confirm(t("sidebar.deleteConfirm", { title }))) return;
+    await deleteChat(chatId);
   };
 
   return (
@@ -47,18 +48,21 @@ export function Sidebar({
           onClick={onNewChat}
           className="w-full rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white"
         >
-          + Novo chat
+          {t("sidebar.newChat")}
         </button>
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 pb-2">
         {chats.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-zinc-500">Nenhum chat ainda.</p>
+          <p className="px-3 py-6 text-center text-sm text-zinc-500">{t("sidebar.empty")}</p>
         )}
 
         <ul className="space-y-1">
           {chats.map((chat) => {
             const active = chat.id === activeChatId;
+            // Chat sem mensagens ainda não tem título próprio.
+            const title = chat.title || t("chat.untitled");
+
             return (
               <li key={chat.id}>
                 {renamingId === chat.id ? (
@@ -81,22 +85,22 @@ export function Sidebar({
                   >
                     <button
                       onClick={() => onSelect(chat.id)}
-                      onDoubleClick={() => startRename(chat)}
-                      title={chat.title}
+                      onDoubleClick={() => startRename(chat, title)}
+                      title={title}
                       className="flex-1 truncate px-2 py-2 text-left text-sm text-zinc-200"
                     >
-                      {chat.title}
+                      {title}
                     </button>
                     <button
-                      onClick={() => startRename(chat)}
-                      title="Renomear"
+                      onClick={() => startRename(chat, title)}
+                      title={t("sidebar.rename")}
                       className="rounded p-1.5 text-zinc-500 opacity-0 transition hover:text-zinc-200 group-hover:opacity-100"
                     >
                       ✎
                     </button>
                     <button
-                      onClick={() => handleDelete(chat)}
-                      title="Excluir"
+                      onClick={() => handleDelete(title, chat.id)}
+                      title={t("sidebar.delete")}
                       className="rounded p-1.5 text-zinc-500 opacity-0 transition hover:text-red-400 group-hover:opacity-100"
                     >
                       ✕
