@@ -1,37 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLocale, useT, type Translate } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import type { ChatStats } from "@/lib/ollama";
+import {
+  contextUsage,
+  formatCount,
+  formatDuration,
+  formatRatio,
+  tokensPerSecond,
+} from "@/lib/stats";
 
 const PANEL_WIDTH = 264;
 const PANEL_HEIGHT = 320;
-
-function formatDuration(locale: string, ns: number | undefined) {
-  if (ns == null) return null;
-  const ms = ns / 1e6;
-  if (ms < 1000) return `${Math.round(ms).toLocaleString(locale)} ms`;
-  return `${(ms / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} s`;
-}
-
-function formatCount(locale: string, count: number | undefined) {
-  return count == null ? null : count.toLocaleString(locale);
-}
-
-function contextUsage(stats: ChatStats) {
-  if (!stats.contextWindow) return null;
-  const used = (stats.promptEvalCount ?? 0) + (stats.evalCount ?? 0);
-  if (!used) return null;
-  return { used, total: stats.contextWindow, ratio: used / stats.contextWindow };
-}
-
-function formatSpeed(locale: string, t: Translate, stats: ChatStats) {
-  if (!stats.evalCount || !stats.evalDuration) return null;
-  const perSecond = stats.evalCount / (stats.evalDuration / 1e9);
-  return t("stats.tokensPerSecond", {
-    value: perSecond.toLocaleString(locale, { maximumFractionDigits: 1 }),
-  });
-}
 
 interface Anchor {
   left: number;
@@ -61,7 +42,13 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
     });
   };
 
-  const speed = formatSpeed(locale, t, stats);
+  const perSecond = tokensPerSecond(stats);
+  const speed =
+    perSecond == null
+      ? null
+      : t("stats.tokensPerSecond", {
+          value: perSecond.toLocaleString(locale, { maximumFractionDigits: 1 }),
+        });
   const context = contextUsage(stats);
   const contextTone =
     context && context.ratio >= 0.9
@@ -118,11 +105,7 @@ export function MessageStats({ stats }: { stats: ChatStats }) {
               <div className="flex justify-between gap-3">
                 <span className="text-zinc-500">{t("stats.context")}</span>
                 <span className={`font-mono ${contextTone.text}`}>
-                  {t("stats.percent", {
-                    value: (context.ratio * 100).toLocaleString(locale, {
-                      maximumFractionDigits: context.ratio < 0.1 ? 1 : 0,
-                    }),
-                  })}
+                  {t("stats.percent", { value: formatRatio(locale, context.ratio) })}
                 </span>
               </div>
 

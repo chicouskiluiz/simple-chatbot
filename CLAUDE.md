@@ -18,10 +18,39 @@ nvm use           # reads .nvmrc; or: export PATH="$HOME/.nvm/versions/node/v24.
 npm run dev       # dev server on http://localhost:3000
 npm run build     # static export into out/
 npm run lint      # eslint (flat config, eslint-config-next)
+npm test          # vitest, single run
+npm run test:watch
 npx tsc --noEmit  # type check
 ```
 
-There is no test suite.
+## Tests
+
+Vitest, config in `vitest.config.mts` (`.mts` so Vite loads it as ESM). Tests live next to the code
+as `src/**/*.test.ts` and run in the `node` environment — there is no jsdom and no component test,
+because the components are markup plus `t()` and testing them would only mirror the JSX.
+
+What is covered, and why it is worth covering:
+
+- `ollama.stream.test.ts` — `streamChat` against a fabricated `ReadableStream`, no network. Exercises
+  both parsing layers at once: NDJSON lines split across network chunks, and `<think>` tags split
+  across chunks (down to one character per chunk). Both fail silently in production, which is what
+  makes them worth pinning.
+- `ollama.context.test.ts` — the `/api/ps` → `/api/show` fallback in `getContextWindow`, including
+  the first source *throwing* rather than returning nothing. That case was a real bug once.
+- `db.test.ts` — `deleteMessagesFrom` and `deleteChat` over `fake-indexeddb`, since they are the
+  only code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
+  deterministic; do not fake the timers themselves or Dexie hangs.
+- `store.test.ts` — the two invariants that break React rather than show a wrong value:
+  `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults.
+- `i18n.test.ts` — interpolation, plus a check that every locale uses the same `{placeholders}` as
+  `pt`. TypeScript already guarantees the keys match; it cannot guarantee the placeholders do.
+- `stats.test.ts` — `src/lib/stats.ts` holds the pure math behind the stats tooltip (extracted from
+  the component precisely so it could be tested): token accounting, division-by-zero guards, and
+  locale-dependent formatting.
+
+`deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
+sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
+tests that write without advancing the clock — `db.test.ts` pins the behaviour.
 
 ## Comments
 

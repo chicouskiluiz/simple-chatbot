@@ -38,7 +38,11 @@ const store = createStore<{ locale: Locale }>(
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
-function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>) {
+export function translate(
+  locale: Locale,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+) {
   const template = DICTIONARIES[locale][key];
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>

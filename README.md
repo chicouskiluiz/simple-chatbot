@@ -48,6 +48,18 @@ To produce the static build (the `out/` folder can be served by any file server)
 npm run build
 ```
 
+## Tests
+
+```bash
+npm test           # single run
+npm run test:watch
+```
+
+Vitest, no network and no browser needed. The suite covers the parts that can fail silently: the
+NDJSON stream parser, the `<think>` tag splitter, the context-window lookup and its fallbacks, the
+IndexedDB deletions, the preference store, and translation interpolation. UI components are
+deliberately not tested.
+
 ## Configuring Ollama
 
 The browser makes a cross-origin request to Ollama, so the server has to accept that origin. On the
