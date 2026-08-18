@@ -52,6 +52,15 @@ What is covered, and why it is worth covering:
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
 tests that write without advancing the clock — `db.test.ts` pins the behaviour.
 
+## Git
+
+Never run a git command that changes anything — no `commit`, `add`, `push`, `checkout`, `branch`,
+`merge`, `rebase`, `stash`, `reset`, `restore` or tag — unless the repository's owner asks for it in
+so many words. Committing is their call and they make it themselves; finishing a task is not an
+occasion to offer, suggest or ask about it. Leave the work uncommitted and say what changed.
+
+Read-only inspection (`status`, `diff`, `log`, `show`) is fine whenever it helps answer something.
+
 ## Comments
 
 Do not write comments. Name things well and let the code read on its own; if a comment would only
@@ -167,6 +176,34 @@ or the host being down — `describeError` in `src/components/SettingsDialog.tsx
 
 Browsers block requests from an `https://` page to an `http://` Ollama (mixed content), so this app
 is meant to be served over `http://` or `file://`.
+
+Reaching the app from another machine trips two independent gates, and only the second one is CORS:
+
+- `next dev` refuses to serve its own `/_next/*` assets to a host other than `localhost`, which
+  looks like "some files fail to load" while the HTML itself arrives. `allowedDevOrigins` in
+  `next.config.ts` lists the allowed hosts — a wildcard like `192.168.1.*` works and survives DHCP
+  — and **the dev server has to be restarted**, since the check reads the config at startup.
+- The page's origin changes with the host, so `OLLAMA_ORIGINS` must list that origin too.
+
+For anything beyond a quick check, serve the static build (`npm run build && npm run preview`)
+instead of exposing the dev server: no dev-asset gate, no HMR socket, and it is what `output:
+"export"` is for.
+
+### Secure context
+
+Serving over plain `http://` to another machine costs the page its **secure context**, which
+`localhost` gets for free. Secure-context-only APIs are then simply `undefined`, so the failure is
+a `TypeError` at the call site rather than anything resembling a permission error, and it never
+reproduces on the dev machine.
+
+`crypto.randomUUID` was the first casualty — every chat and message id comes from it, so creating
+a chat threw `crypto.randomUUID is not a function`. `newId` in `src/lib/db.ts` now falls back to
+`crypto.getRandomValues`, which carries no such restriction, and assembles a v4 uuid by hand;
+`db.test.ts` pins the fallback with `randomUUID` removed, since it never runs otherwise.
+
+Before reaching for another browser API, check whether it is secure-context-only. `crypto.subtle`,
+`navigator.clipboard`, service workers and `navigator.geolocation` all are. `navigator.languages`,
+used by `src/lib/i18n.ts`, is not.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

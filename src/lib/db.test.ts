@@ -217,3 +217,37 @@ describe("titleFrom", () => {
     expect(titleFrom("   ")).toBe("");
   });
 });
+
+describe("newId without crypto.randomUUID", () => {
+  const original = crypto.randomUUID;
+
+  beforeEach(() => {
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+  });
+
+  it("still produces a valid v4 uuid", async () => {
+    const chat = await createChat("llama3", "");
+    expect(chat.id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+  });
+
+  it("does not collide across many ids", async () => {
+    const ids = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      ids.add((await addMessage("chat-1", "user", `m${i}`)).id);
+    }
+    expect(ids.size).toBe(500);
+  });
+
+  it("keeps rows addressable, so deletion still works", async () => {
+    const chat = await createChat("llama3", "");
+    await seed(chat.id, ["a", "b"]);
+    await deleteChat(chat.id);
+    expect(await db.chats.get(chat.id)).toBeUndefined();
+  });
+});

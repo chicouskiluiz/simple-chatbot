@@ -63,6 +63,29 @@ NDJSON stream parser, the `<think>` tag splitter, the context-window lookup and 
 IndexedDB deletions, the preference store, and translation interpolation. UI components are
 deliberately not tested.
 
+## Using it from another machine on the network
+
+Two separate things have to allow the other machine, and they fail in different ways:
+
+**1. Serving the page.** `next dev` blocks its own `/_next/*` assets when reached by a host other
+than `localhost`, so the page loads but the scripts do not. `allowedDevOrigins` in `next.config.ts`
+covers the local range (`192.168.1.*`); **the dev server must be restarted** for it to take effect.
+
+For regular use from another machine, prefer the static build over the dev server:
+
+```bash
+npm run build
+npm run preview   # serves out/ on port 3000, reachable at http://<your-ip>:3000
+```
+
+**2. Reaching Ollama.** The page now runs on a different origin, so `OLLAMA_ORIGINS` has to include
+it — `http://192.168.1.2:3000` in place of `http://localhost:3000`. If the interface loads but every
+request fails, this is why.
+
+> Over plain `http://` the page is not a "secure context" (only `localhost` is, for free), and
+> browser APIs restricted to it come back `undefined`. That is a separate class of failure from
+> CORS: it shows up as a `TypeError`, not a blocked request.
+
 ## Configuring Ollama
 
 The browser makes a cross-origin request to Ollama, so the server has to accept that origin. On the
