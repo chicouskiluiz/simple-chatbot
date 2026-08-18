@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_CHAT_OPTIONS } from "./chatOptions";
 import { OllamaError, streamChat, type StreamDelta } from "./ollama";
 
 const BASE_URL = "http://ollama.test:11434";
@@ -184,6 +185,51 @@ describe("streamChat NDJSON parsing", () => {
       messages: [{ role: "user", content: "oi" }],
       stream: true,
     });
+  });
+
+  it("sends options under their snake_case API names, and think outside them", async () => {
+    const fetchMock = respondWith([content("hi")]);
+    await streamChat(BASE_URL, "qwen", [], () => {}, {
+      temperature: 0.3,
+      topK: 20,
+      topP: 0.8,
+      minP: 0.05,
+      numCtx: 8192,
+      numPredict: -1,
+      think: "high",
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: "qwen",
+      messages: [],
+      stream: true,
+      think: "high",
+      options: {
+        temperature: 0.3,
+        top_k: 20,
+        top_p: 0.8,
+        min_p: 0.05,
+        num_ctx: 8192,
+        num_predict: -1,
+      },
+    });
+  });
+
+  it("sends think: false as a boolean rather than dropping it", async () => {
+    const fetchMock = respondWith([content("hi")]);
+    await streamChat(BASE_URL, "qwen", [], () => {}, { ...DEFAULT_CHAT_OPTIONS, think: false });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ think: false });
+  });
+
+  it("omits options entirely when none are given", async () => {
+    const fetchMock = respondWith([content("hi")]);
+    await streamChat(BASE_URL, "qwen", [], () => {});
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("options");
   });
 });
 

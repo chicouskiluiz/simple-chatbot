@@ -6,8 +6,8 @@ machine's own IndexedDB.
 
 - Create, rename and delete chats
 - History saved automatically, survives a page reload
-- **Per-chat system prompt**, editable at any time
-- Model picked per chat, from whatever Ollama has installed
+- **Per-chat settings**: system prompt, model, and the generation parameters (`temperature`,
+  `top_k`, `top_p`, `min_p`, `num_ctx`, `num_predict`) plus the `think` level, all stored on the chat
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
 - Per-answer performance stats behind an ⓘ tooltip: tokens/s, timings, and how much of the
   model's context window the conversation is using

@@ -8,6 +8,7 @@ import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/errors";
 import { useT } from "@/lib/i18n";
 import { countAfter, isLastAnswer } from "@/lib/messages";
+import { withOptions } from "@/lib/chatOptions";
 import {
   addMessage,
   db,
@@ -20,7 +21,6 @@ import {
   type Message,
 } from "@/lib/db";
 import {
-  getContextWindow,
   streamChat,
   type ChatMessage,
   type ChatStats,
@@ -86,6 +86,8 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         payload.push({ role: "user", content: t("prompt.continue") });
       }
 
+      const options = withOptions(chat.options);
+
       const controller = new AbortController();
       abortRef.current = controller;
       setStream({ content: "", thinking: "" });
@@ -105,13 +107,11 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
             thinking += delta.thinking;
             setStream({ content, thinking });
           },
+          options,
           controller.signal,
         );
 
-        if (stats) {
-          const contextWindow = await getContextWindow(baseUrl, chat.model).catch(() => undefined);
-          stats = { ...stats, contextWindow };
-        }
+        if (stats) stats = { ...stats, contextWindow: options.numCtx };
       } catch (e) {
         if (!(e instanceof DOMException && e.name === "AbortError")) {
           setError(describeError(e));
@@ -124,7 +124,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
         }
       }
     },
-    [baseUrl, chat.id, chat.model, chat.systemPrompt, describeError, t],
+    [baseUrl, chat.id, chat.model, chat.options, chat.systemPrompt, describeError, t],
   );
 
   const handleSend = async (text: string) => {

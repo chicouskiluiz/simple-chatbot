@@ -1,3 +1,25 @@
+import type { ChatOptions } from "./chatOptions";
+
+export interface RequestOptions {
+  temperature: number;
+  top_k: number;
+  top_p: number;
+  min_p: number;
+  num_ctx: number;
+  num_predict: number;
+}
+
+export function toRequestOptions(options: ChatOptions): RequestOptions {
+  return {
+    temperature: options.temperature,
+    top_k: options.topK,
+    top_p: options.topP,
+    min_p: options.minP,
+    num_ctx: options.numCtx,
+    num_predict: options.numPredict,
+  };
+}
+
 export interface OllamaModel {
   name: string;
   model: string;
@@ -197,12 +219,19 @@ export async function streamChat(
   model: string,
   messages: ChatMessage[],
   onDelta: (delta: StreamDelta) => void,
+  options?: ChatOptions,
   signal?: AbortSignal,
 ): Promise<ChatStats | undefined> {
+  const body: Record<string, unknown> = { model, messages, stream: true };
+  if (options) {
+    body.options = toRequestOptions(options);
+    body.think = options.think;
+  }
+
   const res = await request(joinUrl(baseUrl, "/api/chat"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages, stream: true }),
+    body: JSON.stringify(body),
     signal,
   });
 

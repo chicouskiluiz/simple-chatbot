@@ -12,6 +12,8 @@ export const LOCALES = {
 
 export type Locale = keyof typeof LOCALES;
 
+export type { MessageKey };
+
 export const DEFAULT_LOCALE: Locale = "pt";
 
 const DICTIONARIES: Record<Locale, Messages> = { pt, en };

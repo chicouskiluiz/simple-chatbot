@@ -88,8 +88,8 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   it arrives (tags can be split across chunks, so a partial tail stays buffered); models that
   expose the `thinking` capability send it in its own field instead, and both paths feed the same
   `StreamDelta`.
-- `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`
-  and `model` live **on the chat row**, which is what makes them per-conversation. `Message.stats`
+- `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`,
+  `model` and `options` live **on the chat row**, which is what makes them per-conversation. `Message.stats`
   holds the timings from the stream's final chunk; it is optional because messages written before
   it existed — and answers stopped mid-stream — have none, so every reader must handle its absence.
 - `src/lib/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
@@ -108,6 +108,12 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 - `src/components/ChatView.tsx` — send/stream/stop/regenerate/revert. Streaming text lives in
   component state and is only written to Dexie once the stream ends (including on abort, so a
   stopped answer is kept).
+- `src/lib/chatOptions.ts` — the per-chat generation parameters, their ranges and their clamping.
+  Pure and testable; `ollama.ts` owns the wire format and converts to the snake_case names the API
+  expects. `Chat.options` is optional, so chats created before the feature fall back to
+  `DEFAULT_CHAT_OPTIONS` through `withOptions` — the same pattern as `Message.stats`. Adding it did
+  **not** need a Dexie version bump, because only indexes live in the schema string and `options` is
+  not indexed.
 - `src/lib/messages.ts` — `isLastAnswer` and `countAfter` decide which per-answer buttons show up.
   They are pure so the rules can be tested without rendering: regenerate belongs to the last answer,
   revert to any answer that still has messages after it. A stopped generation leaves a user message
@@ -148,6 +154,33 @@ it stays out of the chat and out of IndexedDB. It carries its weight twice:
 
 Both were reproduced against the real server before the fix, and the three-answer chain was verified
 after it.
+
+### Chat settings
+
+The header carries the chat title, the model name as plain text, and one button that opens
+`ChatSettingsDialog` — model, system prompt and the generation parameters in one place. The button
+uses `SlidersHorizontal`, deliberately **not** the gear: the gear is the global settings in the
+sidebar, and sharing the icon would conflate two different scopes.
+
+`temperature`, `top_k`, `top_p` and `min_p` are sliders. `num_ctx` and `num_predict` are number
+inputs instead, because a step coarse enough to cover 1024–131072 would destroy the precision that
+matters for those two. `num_predict` accepts -1 (no limit) and is capped by `num_ctx`; lowering
+`num_ctx` pulls `num_predict` down with it, in the dialog and again in `normalizeOptions` on save.
+
+`think` is sent **outside** `options`, alongside `model` and `messages`. All five values plus
+`false` were verified against Ollama 0.32.14. The model's `thinking` capability is deliberately not
+checked — the levels are offered unconditionally, so a model without support will surface whatever
+error Ollama returns.
+
+The `num_ctx` we send is now the authority on the context window, so `stats.contextWindow` comes
+straight from the chat's own options and the per-answer `/api/ps` round trip is gone. Verified:
+asking for `num_ctx` 4096 makes `/api/ps` report 4096. **`getContextWindow` is therefore no longer
+on the answer path**, though it and its tests are still here.
+
+The generation options fail *silently* when misspelled — Ollama ignores option keys it does not
+know, so a typo in `top_k` would simply do nothing. That is why the snake_case mapping is asserted
+in `ollama.stream.test.ts` rather than trusted, and why `num_predict: 5` was checked against the
+real server to confirm it comes back as `eval_count: 5`.
 
 ### Icons
 

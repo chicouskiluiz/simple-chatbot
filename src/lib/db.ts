@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { DEFAULT_CHAT_OPTIONS, type ChatOptions } from "./chatOptions";
 import type { ChatStats } from "./ollama";
 
 export type Role = "user" | "assistant";
@@ -8,6 +9,7 @@ export interface Chat {
   title: string;
   systemPrompt: string;
   model: string;
+  options?: ChatOptions;
   createdAt: number;
   updatedAt: number;
 }
@@ -55,6 +57,7 @@ export async function createChat(model: string, systemPrompt: string): Promise<C
     title: "",
     systemPrompt,
     model,
+    options: DEFAULT_CHAT_OPTIONS,
     createdAt: now,
     updatedAt: now,
   };
