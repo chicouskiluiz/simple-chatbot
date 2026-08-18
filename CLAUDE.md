@@ -117,6 +117,21 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 User bubbles carry no buttons, tooltips or hover affordances at all: every action lives on the
 answers. Reverting is what rewinds a conversation, so there is no per-question resend.
 
+The answer action row is, in order: regenerate, edit, revert, delete, stats. Edit and delete apply
+to **any** answer, unlike regenerate (last answer only) and revert (needs messages after it).
+
+Editing swaps the rendered markdown for a textarea and writes through `updateMessage`, so it must
+not touch `createdAt` — that field is what `deleteMessagesFrom` cuts on, and moving it would break
+regenerate and revert for every message around it. `db.test.ts` pins that, and pins that `thinking`
+and `stats` survive an edit: `stats` describes the generation that happened, not the current text,
+so an edited answer keeps a token count that no longer matches what is on screen. That is deliberate
+— throwing the timings away would destroy more than it fixes.
+
+Deleting a single answer can leave two `user` messages adjacent in the payload, and that is fine:
+verified against the real server (Ollama 0.32.14), a payload with two consecutive `user` turns
+returns 200 and the model answers both. The trailing-assistant rejection described below is not a
+symmetric rule — it is specifically about the **end** of the list, and only about `assistant`.
+
 The composer's action button has three states: stop while streaming, **Continue** when the field is
 empty and the chat already has messages, and send otherwise. Continue appends another answer — it
 does not replace the last one (that is regenerate). An empty chat keeps the disabled send button,

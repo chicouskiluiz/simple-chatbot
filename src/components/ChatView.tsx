@@ -11,9 +11,11 @@ import { countAfter, isLastAnswer } from "@/lib/messages";
 import {
   addMessage,
   db,
+  deleteMessage,
   deleteMessagesFrom,
   titleFrom,
   updateChat,
+  updateMessage,
   type Chat,
   type Message,
 } from "@/lib/db";
@@ -152,6 +154,15 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     await deleteMessagesFrom(chat.id, next.createdAt);
   };
 
+  const handleEdit = async (message: Message, content: string) => {
+    await updateMessage(message.id, { content });
+  };
+
+  const handleDelete = async (message: Message) => {
+    if (!window.confirm(t("chat.deleteConfirm"))) return;
+    await deleteMessage(message.id);
+  };
+
   const handleContinue = async () => {
     await run(messages, true);
   };
@@ -184,6 +195,16 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
               onRevert={
                 !stream && message.role === "assistant" && countAfter(messages, index) > 0
                   ? () => handleRevert(message)
+                  : undefined
+              }
+              onEdit={
+                !stream && message.role === "assistant"
+                  ? (content: string) => handleEdit(message, content)
+                  : undefined
+              }
+              onDelete={
+                !stream && message.role === "assistant"
+                  ? () => handleDelete(message)
                   : undefined
               }
             />

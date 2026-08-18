@@ -19,6 +19,10 @@ export const pt = {
   "chat.revert": "Voltar para esta mensagem",
   "chat.revertConfirmOne": "Excluir a mensagem posterior a esta?",
   "chat.revertConfirmOther": "Excluir as {count} mensagens posteriores a esta?",
+  "chat.edit": "Editar esta resposta",
+  "chat.editHint": "Ctrl+Enter salva · Esc cancela",
+  "chat.delete": "Excluir esta resposta",
+  "chat.deleteConfirm": "Excluir esta resposta?",
 
   "stats.show": "Ver desempenho",
   "stats.title": "Desempenho",

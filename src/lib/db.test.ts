@@ -5,9 +5,11 @@ import {
   createChat,
   db,
   deleteChat,
+  deleteMessage,
   deleteMessagesFrom,
   titleFrom,
   updateChat,
+  updateMessage,
   type Message,
 } from "./db";
 
@@ -249,5 +251,74 @@ describe("newId without crypto.randomUUID", () => {
     await seed(chat.id, ["a", "b"]);
     await deleteChat(chat.id);
     expect(await db.chats.get(chat.id)).toBeUndefined();
+  });
+});
+
+describe("deleteMessage", () => {
+  it("removes only the target", async () => {
+    const [, second] = await seed("chat-1", ["a", "b", "c"]);
+
+    await deleteMessage(second.id);
+
+    expect(await contentsOf("chat-1")).toEqual(["a", "c"]);
+  });
+
+  it("leaves the surrounding messages untouched, gap and all", async () => {
+    const created = await seed("chat-1", ["a", "b", "c"]);
+
+    await deleteMessage(created[1].id);
+
+    const kept = await db.messages.where("chatId").equals("chat-1").sortBy("createdAt");
+    expect(kept.map((m) => m.createdAt)).toEqual([created[0].createdAt, created[2].createdAt]);
+  });
+
+  it("does not touch other chats", async () => {
+    const [only] = await seed("chat-1", ["a"]);
+    await seed("chat-2", ["x", "y"]);
+
+    await deleteMessage(only.id);
+
+    expect(await contentsOf("chat-2")).toEqual(["x", "y"]);
+  });
+
+  it("is a no-op for an unknown id", async () => {
+    await seed("chat-1", ["a", "b"]);
+
+    await deleteMessage("nope");
+
+    expect(await contentsOf("chat-1")).toEqual(["a", "b"]);
+  });
+});
+
+describe("updateMessage", () => {
+  it("replaces the content", async () => {
+    const [message] = await seed("chat-1", ["original"]);
+
+    await updateMessage(message.id, { content: "edited" });
+
+    expect((await db.messages.get(message.id))?.content).toBe("edited");
+  });
+
+  it("keeps createdAt, so an edit does not reorder the chat", async () => {
+    const created = await seed("chat-1", ["a", "b", "c"]);
+    advance(60_000);
+
+    await updateMessage(created[1].id, { content: "edited" });
+
+    expect((await db.messages.get(created[1].id))?.createdAt).toBe(created[1].createdAt);
+    expect(await contentsOf("chat-1")).toEqual(["a", "edited", "c"]);
+  });
+
+  it("keeps thinking and stats that the edit did not mention", async () => {
+    const message = await addMessage("chat-1", "assistant", "original", {
+      thinking: "reasoning",
+      stats: { evalCount: 12, contextWindow: 16384 },
+    });
+
+    await updateMessage(message.id, { content: "edited" });
+
+    const stored = await db.messages.get(message.id);
+    expect(stored?.thinking).toBe("reasoning");
+    expect(stored?.stats).toEqual({ evalCount: 12, contextWindow: 16384 });
   });
 });

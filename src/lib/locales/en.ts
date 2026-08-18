@@ -21,6 +21,10 @@ export const en: Messages = {
   "chat.revert": "Go back to this message",
   "chat.revertConfirmOne": "Delete the message after this one?",
   "chat.revertConfirmOther": "Delete the {count} messages after this one?",
+  "chat.edit": "Edit this answer",
+  "chat.editHint": "Ctrl+Enter saves · Esc cancels",
+  "chat.delete": "Delete this answer",
+  "chat.deleteConfirm": "Delete this answer?",
 
   "stats.show": "Show performance",
   "stats.title": "Performance",
