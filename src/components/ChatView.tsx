@@ -7,8 +7,9 @@ import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/errors";
 import { useT } from "@/lib/i18n";
-import { countAfter, isLastAnswer } from "@/lib/messages";
+import { countAfter, isLastAnswer, isUnansweredQuestion } from "@/lib/messages";
 import { withOptions } from "@/lib/chatOptions";
+import { nextPinned } from "@/lib/scroll";
 import {
   addMessage,
   db,
@@ -51,18 +52,38 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
+  const lastTopRef = useRef(0);
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    pinnedRef.current = nextPinned(pinnedRef.current, el, lastTopRef.current);
+    lastTopRef.current = el.scrollTop;
   };
+
+  const stickToBottom = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !pinnedRef.current) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
+    lastTopRef.current = el.scrollTop;
+  }, []);
+
+  useEffect(() => {
+    stickToBottom();
+  }, [messages, stream, stickToBottom]);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && pinnedRef.current) el.scrollTop = el.scrollHeight;
-  }, [messages, stream]);
+    const content = contentRef.current;
+    if (!el || !content) return;
+
+    const observer = new ResizeObserver(stickToBottom);
+    observer.observe(el);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [stickToBottom]);
 
   useEffect(() => {
     return () => {
@@ -90,6 +111,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      pinnedRef.current = true;
       setStream({ content: "", thinking: "" });
       setError(null);
 
@@ -154,6 +176,10 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     await deleteMessagesFrom(chat.id, next.createdAt);
   };
 
+  const handleResend = async () => {
+    await run(messages);
+  };
+
   const handleEdit = async (message: Message, content: string) => {
     await updateMessage(message.id, { content });
   };
@@ -175,7 +201,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
       <ChatHeader chat={chat} models={models} />
 
       <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-6">
           {messages.length === 0 && !stream && (
             <div className="py-16 text-center text-sm text-zinc-600">
               <p>{t("chat.emptyTitle")}</p>
@@ -192,15 +218,18 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
                   ? () => handleRegenerate(message)
                   : undefined
               }
+              onResend={
+                !stream && !noModel && isUnansweredQuestion(messages, index)
+                  ? handleResend
+                  : undefined
+              }
               onRevert={
                 !stream && message.role === "assistant" && countAfter(messages, index) > 0
                   ? () => handleRevert(message)
                   : undefined
               }
               onEdit={
-                !stream && message.role === "assistant"
-                  ? (content: string) => handleEdit(message, content)
-                  : undefined
+                !stream ? (content: string) => handleEdit(message, content) : undefined
               }
               onDelete={
                 !stream && message.role === "assistant"

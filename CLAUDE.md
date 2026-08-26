@@ -114,17 +114,24 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   `DEFAULT_CHAT_OPTIONS` through `withOptions` — the same pattern as `Message.stats`. Adding it did
   **not** need a Dexie version bump, because only indexes live in the schema string and `options` is
   not indexed.
-- `src/lib/messages.ts` — `isLastAnswer` and `countAfter` decide which per-answer buttons show up.
-  They are pure so the rules can be tested without rendering: regenerate belongs to the last answer,
-  revert to any answer that still has messages after it. A stopped generation leaves a user message
-  with no answer, and then both apply to the same bubble — that is intended, revert is what removes
-  the orphan question.
-
-User bubbles carry no buttons, tooltips or hover affordances at all: every action lives on the
-answers. Reverting is what rewinds a conversation, so there is no per-question resend.
+- `src/lib/messages.ts` — `isLastAnswer`, `countAfter` and `isUnansweredQuestion` decide which
+  per-message buttons show up. They are pure so the rules can be tested without rendering:
+  regenerate belongs to the last answer, revert to any answer that still has messages after it, and
+  resend to a question that is the last message in the chat. A stopped generation leaves a user
+  message with no answer, and then regenerate and revert both apply to the answer above it while the
+  orphan question gets resend — revert is still what removes the orphan instead of answering it.
 
 The answer action row is, in order: regenerate, edit, revert, delete, stats. Edit and delete apply
 to **any** answer, unlike regenerate (last answer only) and revert (needs messages after it).
+
+The question action row is, in order: resend, edit — nothing else. Edit applies to **any** question;
+resend only to one that ends the chat, which is the shape a failed or aborted generation leaves
+behind. Resend re-runs the history as it stands: it stores nothing new and deletes nothing, so it is
+neither `handleSend` (which appends a message) nor `handleRegenerate` (which deletes one first).
+Editing a question does **not** re-run it — edit then resend if that is what you want.
+
+`MessageEditor` is the textarea shared by both roles; the bubble owns the `editing` flag and decides
+the label, since editing a question and editing an answer read differently.
 
 Editing swaps the rendered markdown for a textarea and writes through `updateMessage`, so it must
 not touch `createdAt` — that field is what `deleteMessagesFrom` cuts on, and moving it would break
@@ -154,6 +161,41 @@ it stays out of the chat and out of IndexedDB. It carries its weight twice:
 
 Both were reproduced against the real server before the fix, and the three-answer chain was verified
 after it.
+
+### Sticking to the bottom
+
+`ChatView` keeps the transcript pinned to the bottom while an answer streams. The rule that decides
+whether the pin is still on lives in `src/lib/scroll.ts` (`nextPinned`) so it can be tested without a
+browser, and it is deliberately **not** "is the viewport near the bottom?".
+
+That was the original rule and it breaks in long chats. Measured against the running app (a mock
+Ollama streaming markdown with a fenced block and a table into a 40-message chat): while an answer
+streams, 105 of 224 scroll events land more than 80px from the bottom **with nothing but the
+auto-scroll moving the view** — the content grows in jumps bigger than the gap one frame of sticking
+can close. Deciding the pin from the distance alone drops it on every one of those frames, and a
+dropped pin never recovers: no pin means no sticking, no sticking means no scroll event, and no
+scroll event means nothing is left to turn it back on. Three sends in a row were reproduced that
+way, each ending more than 10000px behind the bottom having emitted zero scroll events.
+
+So `nextPinned` releases the pin only on an **upward** move that does not land at the bottom.
+Growth, the clamp that follows shrinking content, and the sub-pixel drift a reflow leaves behind
+either move the view down or land at the bottom, so none of them can release it; a real scroll up
+does. Landing at the bottom always re-pins, which is how the user rejoins a stream by scrolling down.
+
+Sticking runs from two places: a `useEffect` on `[messages, stream]`, which fires before paint on
+every chunk, and a `ResizeObserver` on both the scroller and its content, which catches the height
+changes no render announces — markdown settling, a reasoning block opening, and the composer growing
+as the user types, which changes the scroller's `clientHeight` without re-rendering `ChatView` at
+all. Use `scrollTo({ behavior: "instant" })` rather than assigning `scrollTop`, so an inherited
+`scroll-behavior` can never turn the jump into an animation.
+
+Starting a generation re-pins unconditionally (`run` sets `pinnedRef` before the first chunk).
+Sending, continuing, regenerating and resending are all deliberate requests for new text at the
+bottom, so they bring the view back even if the user had scrolled away — otherwise a pin released
+earlier would swallow the answer the user just asked for.
+
+Scroll anchoring was investigated first and cleared: an isolated harness held the pin with
+`overflow-anchor` both `auto` and `none`, so do not reach for that CSS here.
 
 ### Chat settings
 

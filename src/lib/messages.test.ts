@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Message, Role } from "./db";
-import { countAfter, isLastAnswer } from "./messages";
+import { countAfter, isLastAnswer, isUnansweredQuestion } from "./messages";
 
 function conversation(roles: string): Message[] {
   return [...roles].map((letter, i) => ({
@@ -80,6 +80,35 @@ describe("countAfter", () => {
   });
 });
 
+describe("isUnansweredQuestion", () => {
+  it("marks a question left without an answer", () => {
+    const messages = conversation("uau");
+
+    expect(isUnansweredQuestion(messages, 2)).toBe(true);
+  });
+
+  it("is false once the answer arrives", () => {
+    const messages = conversation("uaua");
+
+    expect(isUnansweredQuestion(messages, 0)).toBe(false);
+    expect(isUnansweredQuestion(messages, 2)).toBe(false);
+  });
+
+  it("is false for the last answer", () => {
+    expect(isUnansweredQuestion(conversation("ua"), 1)).toBe(false);
+  });
+
+  it("marks the first question of a brand new chat", () => {
+    expect(isUnansweredQuestion(conversation("u"), 0)).toBe(true);
+  });
+
+  it("is false on an empty conversation or out of range", () => {
+    expect(isUnansweredQuestion([], 0)).toBe(false);
+    expect(isUnansweredQuestion(conversation("uau"), 9)).toBe(false);
+    expect(isUnansweredQuestion(conversation("uau"), -1)).toBe(false);
+  });
+});
+
 describe("button availability", () => {
   const canRegenerate = (messages: Message[], i: number) => isLastAnswer(messages, i);
   const canRevert = (messages: Message[], i: number) =>
@@ -104,5 +133,14 @@ describe("button availability", () => {
 
     expect(canRegenerate(messages, 0)).toBe(false);
     expect(canRevert(messages, 0)).toBe(false);
+  });
+
+  it("never offers regenerate and resend on the same message", () => {
+    const messages = conversation("uau");
+
+    expect(canRegenerate(messages, 2)).toBe(false);
+    expect(isUnansweredQuestion(messages, 1)).toBe(false);
+    expect(canRegenerate(messages, 1)).toBe(true);
+    expect(isUnansweredQuestion(messages, 2)).toBe(true);
   });
 });
