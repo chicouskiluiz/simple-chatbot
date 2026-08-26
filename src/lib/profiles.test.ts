@@ -4,9 +4,9 @@ import type { Chat, Profile } from "./db";
 import {
   configFromChat,
   configFromProfile,
-  isModelAvailable,
   normalizeConfig,
   normalizeProfileName,
+  shouldWarnMissingModel,
 } from "./profiles";
 
 function chat(overrides: Partial<Chat> = {}): Chat {
@@ -96,17 +96,20 @@ describe("normalizeProfileName", () => {
   });
 });
 
-describe("isModelAvailable", () => {
-  it("spots a profile pointing at a model the server no longer has", () => {
-    expect(isModelAvailable("llama3:8b", ["qwen3:8b"])).toBe(false);
-    expect(isModelAvailable("qwen3:8b", ["qwen3:8b"])).toBe(true);
+describe("shouldWarnMissingModel", () => {
+  it("warns about a profile pointing at a model the server no longer has", () => {
+    expect(shouldWarnMissingModel("llama3:8b", ["qwen3:8b"])).toBe(true);
   });
 
-  it("treats an empty model as unavailable", () => {
-    expect(isModelAvailable("", ["qwen3:8b"])).toBe(false);
+  it("stays quiet when the model is there", () => {
+    expect(shouldWarnMissingModel("qwen3:8b", ["qwen3:8b", "llama3:8b"])).toBe(false);
   });
 
-  it("is false while the model list has not loaded", () => {
-    expect(isModelAvailable("qwen3:8b", [])).toBe(false);
+  it("stays quiet when the model list has not loaded", () => {
+    expect(shouldWarnMissingModel("qwen3:8b", [])).toBe(false);
+  });
+
+  it("stays quiet for a profile with no model at all", () => {
+    expect(shouldWarnMissingModel("", ["qwen3:8b"])).toBe(false);
   });
 });

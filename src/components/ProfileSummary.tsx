@@ -3,7 +3,7 @@
 import { withOptions } from "@/lib/chatOptions";
 import type { Profile } from "@/lib/db";
 import { useT } from "@/lib/i18n";
-import { isModelAvailable } from "@/lib/profiles";
+import { shouldWarnMissingModel } from "@/lib/profiles";
 
 interface ProfileSummaryProps {
   profile: Profile;
@@ -18,7 +18,7 @@ export function ProfileSummary({ profile, available }: ProfileSummaryProps) {
     return <span className="text-xs text-zinc-500">{t("chat.noModel")}</span>;
   }
 
-  const unavailable = !isModelAvailable(profile.model, available);
+  const unavailable = shouldWarnMissingModel(profile.model, available);
 
   return (
     <span className={`text-xs ${unavailable ? "text-amber-500/90" : "text-zinc-500"}`}>

@@ -192,13 +192,44 @@ the one that answers the original complaint. `NewChatDialog` then offers the sav
 back to the translated `prompt.default`).
 
 A profile keeps whatever model it was saved with, and models come and go on the server, so
-`isModelAvailable` marks a profile whose model the server no longer lists. It is a warning, not a
-block: the chat is still created, and chat settings can already show a model that is not in the
-list.
+`shouldWarnMissingModel` marks a profile whose model the server no longer lists. It is a warning,
+not a block: the chat is still created, and chat settings can already show a model that is not in
+the list. An **empty** model list means the list has not loaded — Ollama unreachable, or the request
+still in flight — and must stay quiet, otherwise every profile is accused of a missing model when
+the real problem is the connection. That is exactly what it looked like on screen before the guard
+existed.
 
 An empty `systemPrompt` in a profile means empty — unlike `settings.defaultSystemPrompt`, where
 empty means "use the translated default". A profile is an explicit choice, so honouring it literally
 is what makes "a profile with no system prompt" expressible at all.
+
+#### Export and import
+
+A profile exports as one JSON file, and the import accepts several files at once — one profile per
+file. The point is surviving a lost IndexedDB: the app is reached over the LAN, and the origin
+changes with the machine's IP, which takes the whole database with it.
+
+The file carries a `kind`/`version` envelope on purpose. Without it, "is this JSON a profile?" would
+have to be guessed from the shape, and any JSON with a `name` would pass. `id`, `createdAt` and
+`updatedAt` are deliberately **left out**: they are database identity, not configuration, and
+re-importing a file must create a new profile rather than silently overwrite one.
+
+`parseProfileFile` in `src/lib/profileFile.ts` draws the line between two kinds of wrong, and the
+distinction is the whole design:
+
+- **Wrong shape** — not JSON, no `kind`, an unknown `version`, or a field holding the wrong *type*
+  (`temperature: "quente"`, a numeric option arriving as `null`, an unknown `think` level) — rejects
+  the file, and the dialog reports it by filename with the reason.
+- **Wrong range** — a number that is simply out of bounds (`temperature: 9`, `numCtx: 10`) — is
+  clamped by `normalizeOptions`, exactly as the dialog clamps what the user types, and the profile
+  is imported. Discarding a whole profile, system prompt included, over one out-of-range slider
+  would lose far more than it protects.
+
+Unknown option keys are dropped rather than rejected, so a file from a future version that added a
+parameter still imports.
+
+Errors are `ImportErrorCode` values, not sentences — same rule as `OllamaError`, since the parser
+has no access to React. `ProfilesDialog` maps them to `profile.err*` keys.
 
 ### Sticking to the bottom
 

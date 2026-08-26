@@ -36,7 +36,9 @@ export function normalizeProfileName(name: string, fallback: string): string {
   return trimmed || fallback;
 }
 
-export function isModelAvailable(model: string, available: string[]): boolean {
-  if (!model) return false;
-  return available.includes(model);
+// An empty list means the model list has not loaded — the server is unreachable or still
+// answering. That is not the profile's fault, so it must not be reported as a missing model.
+export function shouldWarnMissingModel(model: string, available: string[]): boolean {
+  if (!model || available.length === 0) return false;
+  return !available.includes(model);
 }
