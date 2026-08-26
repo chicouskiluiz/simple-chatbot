@@ -162,6 +162,44 @@ it stays out of the chat and out of IndexedDB. It carries its weight twice:
 Both were reproduced against the real server before the fix, and the three-answer chain was verified
 after it.
 
+### Profiles
+
+A profile is a reusable `{ model, systemPrompt, options }` — the trio a chat needs to be configured
+— under a name. It exists because the alternative was keeping system prompts in a file outside the
+app and redoing the chat settings by hand for every new conversation.
+
+Applying a profile **copies** its values into the new chat; the chat is not linked to it. Editing a
+profile later therefore leaves existing chats untouched, which is the only behaviour compatible with
+`systemPrompt`/`model`/`options` living on the chat row, and with chat settings staying editable
+per conversation. There is deliberately no "which profile is this chat from" field: it would be a
+claim the chat cannot keep true once the user edits either side.
+
+`ChatConfig` in `src/lib/profiles.ts` is the shared shape, and `ChatConfigFields` the shared form —
+chat settings and the profile editor render the same fields, so a new generation parameter is added
+once. The `scope` prop only swaps the labels that must read differently ("Modelo deste chat" vs
+"Modelo do perfil").
+
+Profiles live in their own Dexie store, added as `db.version(2).stores({ profiles: "id, updatedAt" })`
+— a **new table** does need a version bump, unlike `Chat.options`, which was a non-indexed field on
+an existing table. Dexie's schema is incremental, so version 2 names only the new store and the v1
+tables carry over. Verified against a real v1 database in the browser: it upgraded in place with its
+chats and messages intact.
+
+Two entry points, on purpose: the profile manager in the sidebar creates one from scratch, and
+"Salvar como perfil" in chat settings captures a conversation already tuned — that second path is
+the one that answers the original complaint. `NewChatDialog` then offers the saved profiles plus
+"Padrão", which keeps the old behaviour (default model and `settings.defaultSystemPrompt`, falling
+back to the translated `prompt.default`).
+
+A profile keeps whatever model it was saved with, and models come and go on the server, so
+`isModelAvailable` marks a profile whose model the server no longer lists. It is a warning, not a
+block: the chat is still created, and chat settings can already show a model that is not in the
+list.
+
+An empty `systemPrompt` in a profile means empty — unlike `settings.defaultSystemPrompt`, where
+empty means "use the translated default". A profile is an explicit choice, so honouring it literally
+is what makes "a profile with no system prompt" expressible at all.
+
 ### Sticking to the bottom
 
 `ChatView` keeps the transcript pinned to the bottom while an answer streams. The rule that decides

@@ -7,11 +7,15 @@ import {
   deleteChat,
   deleteMessage,
   deleteMessagesFrom,
+  createProfile,
+  deleteProfile,
+  updateProfile,
   titleFrom,
   updateChat,
   updateMessage,
   type Message,
 } from "./db";
+import { DEFAULT_CHAT_OPTIONS } from "./chatOptions";
 
 const START = new Date("2026-08-17T12:00:00Z").getTime();
 
@@ -38,6 +42,7 @@ beforeEach(async () => {
   vi.setSystemTime(new Date(START));
   await db.messages.clear();
   await db.chats.clear();
+  await db.profiles.clear();
 });
 
 afterEach(() => {
@@ -320,5 +325,66 @@ describe("updateMessage", () => {
     const stored = await db.messages.get(message.id);
     expect(stored?.thinking).toBe("reasoning");
     expect(stored?.stats).toEqual({ evalCount: 12, contextWindow: 16384 });
+  });
+});
+
+describe("profiles", () => {
+  it("round-trips a profile through the store", async () => {
+    const options = { ...DEFAULT_CHAT_OPTIONS, temperature: 0.2, numCtx: 32768 };
+    const profile = await createProfile("Revisor", "qwen3:8b", "revise o código", options);
+
+    expect(await db.profiles.get(profile.id)).toEqual({
+      id: profile.id,
+      name: "Revisor",
+      model: "qwen3:8b",
+      systemPrompt: "revise o código",
+      options,
+      createdAt: START,
+      updatedAt: START,
+    });
+  });
+
+  it("moves updatedAt on edit but never createdAt", async () => {
+    const profile = await createProfile("Revisor", "qwen3:8b", "p", DEFAULT_CHAT_OPTIONS);
+    advance(5000);
+
+    await updateProfile(profile.id, { name: "Revisor sênior" });
+
+    const stored = await db.profiles.get(profile.id);
+    expect(stored?.name).toBe("Revisor sênior");
+    expect(stored?.createdAt).toBe(START);
+    expect(stored?.updatedAt).toBe(START + 5000);
+  });
+
+  it("deletes one profile without touching the others", async () => {
+    const first = await createProfile("A", "m", "p", DEFAULT_CHAT_OPTIONS);
+    advance(1000);
+    const second = await createProfile("B", "m", "p", DEFAULT_CHAT_OPTIONS);
+
+    await deleteProfile(first.id);
+
+    expect(await db.profiles.toArray()).toEqual([expect.objectContaining({ id: second.id })]);
+  });
+
+  it("leaves chats and messages alone — profiles only seed new chats", async () => {
+    const chat = await createChat("m", "p");
+    await addMessage(chat.id, "user", "oi");
+    const profile = await createProfile("A", "outro:modelo", "outro prompt", DEFAULT_CHAT_OPTIONS);
+
+    await deleteProfile(profile.id);
+
+    expect(await db.chats.get(chat.id)).toMatchObject({ model: "m", systemPrompt: "p" });
+    expect(await contentsOf(chat.id)).toEqual(["oi"]);
+  });
+
+  it("stores the options a chat is created with", async () => {
+    const options = { ...DEFAULT_CHAT_OPTIONS, temperature: 0.1, think: "high" as const };
+    const chat = await createChat("qwen3:8b", "do perfil", options);
+
+    expect(await db.chats.get(chat.id)).toMatchObject({
+      model: "qwen3:8b",
+      systemPrompt: "do perfil",
+      options,
+    });
   });
 });

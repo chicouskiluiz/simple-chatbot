@@ -14,6 +14,16 @@ export interface Chat {
   updatedAt: number;
 }
 
+export interface Profile {
+  id: string;
+  name: string;
+  systemPrompt: string;
+  model: string;
+  options?: ChatOptions;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface Message {
   id: string;
   chatId: string;
@@ -27,11 +37,16 @@ export interface Message {
 const db = new Dexie("simple-chatbot") as Dexie & {
   chats: EntityTable<Chat, "id">;
   messages: EntityTable<Message, "id">;
+  profiles: EntityTable<Profile, "id">;
 };
 
 db.version(1).stores({
   chats: "id, updatedAt",
   messages: "id, chatId, createdAt, [chatId+createdAt]",
+});
+
+db.version(2).stores({
+  profiles: "id, updatedAt",
 });
 
 export { db };
@@ -50,14 +65,18 @@ function newId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export async function createChat(model: string, systemPrompt: string): Promise<Chat> {
+export async function createChat(
+  model: string,
+  systemPrompt: string,
+  options: ChatOptions = DEFAULT_CHAT_OPTIONS,
+): Promise<Chat> {
   const now = Date.now();
   const chat: Chat = {
     id: newId(),
     title: "",
     systemPrompt,
     model,
-    options: DEFAULT_CHAT_OPTIONS,
+    options,
     createdAt: now,
     updatedAt: now,
   };
@@ -109,6 +128,34 @@ export async function deleteMessagesFrom(chatId: string, createdAt: number) {
     .where("[chatId+createdAt]")
     .between([chatId, createdAt], [chatId, Dexie.maxKey])
     .delete();
+}
+
+export async function createProfile(
+  name: string,
+  model: string,
+  systemPrompt: string,
+  options: ChatOptions,
+): Promise<Profile> {
+  const now = Date.now();
+  const profile: Profile = {
+    id: newId(),
+    name,
+    systemPrompt,
+    model,
+    options,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.profiles.add(profile);
+  return profile;
+}
+
+export async function updateProfile(profileId: string, changes: Partial<Profile>) {
+  await db.profiles.update(profileId, { ...changes, updatedAt: Date.now() });
+}
+
+export async function deleteProfile(profileId: string) {
+  await db.profiles.delete(profileId);
 }
 
 export function titleFrom(text: string) {

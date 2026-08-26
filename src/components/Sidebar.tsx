@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Pencil, Plus, Settings, X } from "lucide-react";
+import { Bookmark, Pencil, Plus, Settings, X } from "lucide-react";
 import { useState } from "react";
 import { db, deleteChat, updateChat, type Chat } from "@/lib/db";
 import { useT } from "@/lib/i18n";
@@ -11,6 +11,7 @@ interface SidebarProps {
   onSelect: (chatId: string) => void;
   onNewChat: () => void;
   onOpenSettings: () => void;
+  onOpenProfiles: () => void;
   connection: { ok: boolean; label: string };
 }
 
@@ -19,6 +20,7 @@ export function Sidebar({
   onSelect,
   onNewChat,
   onOpenSettings,
+  onOpenProfiles,
   connection,
 }: SidebarProps) {
   const t = useT();
@@ -114,7 +116,15 @@ export function Sidebar({
         </ul>
       </nav>
 
-      <div className="border-t border-zinc-800 p-3">
+      <div className="space-y-1 border-t border-zinc-800 p-3">
+        <button
+          onClick={onOpenProfiles}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
+        >
+          <Bookmark size={16} className="shrink-0" />
+          <span className="flex-1 truncate">{t("profile.title")}</span>
+        </button>
+
         <button
           onClick={onOpenSettings}
           aria-label={t("settings.title")}

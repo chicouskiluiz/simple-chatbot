@@ -3,11 +3,14 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { ChatView } from "@/components/ChatView";
+import { NewChatDialog } from "@/components/NewChatDialog";
+import { ProfilesDialog } from "@/components/ProfilesDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
-import { createChat, db } from "@/lib/db";
+import { createChat, db, type Profile } from "@/lib/db";
 import { useDescribeError } from "@/lib/errors";
 import { useLocale, useT } from "@/lib/i18n";
+import { configFromProfile } from "@/lib/profiles";
 import { listModels, type OllamaModel } from "@/lib/ollama";
 import { useSettings } from "@/lib/settings";
 
@@ -24,6 +27,8 @@ export default function Home() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection>({ models: [], error: null });
   const [showSettings, setShowSettings] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const [showNewChat, setShowNewChat] = useState(false);
 
   const chats = useLiveQuery(() => db.chats.orderBy("updatedAt").reverse().toArray(), [], []);
   const activeChat = chats.find((c) => c.id === selectedId) ?? chats[0] ?? null;
@@ -43,10 +48,21 @@ export default function Home() {
     return () => controller.abort();
   }, [describeError, settings.baseUrl]);
 
-  const handleNewChat = async () => {
-    const model = settings.defaultModel || connection.models[0]?.name || "";
-    const chat = await createChat(model, settings.defaultSystemPrompt || t("prompt.default"));
+  const handleCreateChat = async (profile: Profile | null) => {
+    const chat = profile
+      ? await createChatFromProfile(profile)
+      : await createChat(
+          settings.defaultModel || connection.models[0]?.name || "",
+          settings.defaultSystemPrompt || t("prompt.default"),
+        );
+
+    setShowNewChat(false);
     setSelectedId(chat.id);
+  };
+
+  const createChatFromProfile = (profile: Profile) => {
+    const { model, systemPrompt, options } = configFromProfile(profile);
+    return createChat(model, systemPrompt, options);
   };
 
   const modelCount = connection.models.length;
@@ -56,8 +72,9 @@ export default function Home() {
       <Sidebar
         activeChatId={activeChat?.id ?? null}
         onSelect={setSelectedId}
-        onNewChat={handleNewChat}
+        onNewChat={() => setShowNewChat(true)}
         onOpenSettings={() => setShowSettings(true)}
+        onOpenProfiles={() => setShowProfiles(true)}
         connection={{
           ok: !connection.error,
           label: connection.error
@@ -84,12 +101,28 @@ export default function Home() {
               })}
           </p>
           <button
-            onClick={handleNewChat}
+            onClick={() => setShowNewChat(true)}
             className="rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white"
           >
             {t("home.createFirst")}
           </button>
         </div>
+      )}
+
+      {showNewChat && (
+        <NewChatDialog
+          models={connection.models}
+          onCreate={handleCreateChat}
+          onClose={() => setShowNewChat(false)}
+        />
+      )}
+
+      {showProfiles && (
+        <ProfilesDialog
+          models={connection.models}
+          defaultModel={settings.defaultModel}
+          onClose={() => setShowProfiles(false)}
+        />
       )}
 
       {showSettings && (
