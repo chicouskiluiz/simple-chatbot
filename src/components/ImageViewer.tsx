@@ -3,8 +3,8 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useT } from "@/lib/i18n";
-import { FIT_VIEW, panBy, wheelFactor, zoomAt, type View } from "@/lib/zoom";
+import { useT } from "@/lib/i18n/translate";
+import { FIT_VIEW, panBy, wheelFactor, zoomAt, type View } from "@/lib/ui/zoom";
 
 interface ImageViewerProps {
   url: string;

@@ -25,32 +25,35 @@ npx tsc --noEmit  # type check
 
 ## Tests
 
-Vitest, config in `vitest.config.mts` (`.mts` so Vite loads it as ESM). Tests live next to the code
-as `src/**/*.test.ts` and run in the `node` environment — there is no jsdom and no component test,
-because the components are markup plus `t()` and testing them would only mirror the JSX.
+Vitest, config in `vitest.config.mts` (`.mts` so Vite loads it as ESM). Tests live in
+`src/__tests__/lib/`, a tree that mirrors the folders of `src/lib/` (`src/lib/ollama/client.ts` is
+covered by `src/__tests__/lib/ollama/*.test.ts`), so code and tests are never mixed in one folder.
+They import the code under test through the `@/lib/...` alias, not relative paths, and run in the
+`node` environment — there is no jsdom and no component test, because the components are markup
+plus `t()` and testing them would only mirror the JSX. Paths below are relative to that tree.
 
 What is covered, and why it is worth covering:
 
-- `ollama.stream.test.ts` — `streamChat` against a fabricated `ReadableStream`, no network. Exercises
+- `ollama/stream.test.ts` — `streamChat` against a fabricated `ReadableStream`, no network. Exercises
   both parsing layers at once: NDJSON lines split across network chunks, and `<think>` tags split
   across chunks (down to one character per chunk). Both fail silently in production, which is what
   makes them worth pinning.
-- `ollama.context.test.ts` — the `/api/ps` → `/api/show` fallback in `getContextWindow`, including
+- `ollama/context.test.ts` — the `/api/ps` → `/api/show` fallback in `getContextWindow`, including
   the first source *throwing* rather than returning nothing. That case was a real bug once.
-- `db.test.ts` — `deleteMessagesFrom` and `deleteChat` over `fake-indexeddb`, since they are the
+- `db/database.test.ts` — `deleteMessagesFrom` and `deleteChat` over `fake-indexeddb`, since they are the
   only code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
   deterministic; do not fake the timers themselves or Dexie hangs.
-- `store.test.ts` — the two invariants that break React rather than show a wrong value:
+- `storage/store.test.ts` — the two invariants that break React rather than show a wrong value:
   `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults.
-- `i18n.test.ts` — interpolation, plus a check that every locale uses the same `{placeholders}` as
+- `i18n/translate.test.ts` — interpolation, plus a check that every locale uses the same `{placeholders}` as
   `pt`. TypeScript already guarantees the keys match; it cannot guarantee the placeholders do.
-- `stats.test.ts` — `src/lib/stats.ts` holds the pure math behind the stats tooltip (extracted from
+- `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
   the component precisely so it could be tested): token accounting, division-by-zero guards, and
   locale-dependent formatting.
 
 `deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
-tests that write without advancing the clock — `db.test.ts` pins the behaviour.
+tests that write without advancing the clock — `db/database.test.ts` pins the behaviour.
 
 ## Git
 
@@ -79,27 +82,45 @@ the conversation.
 `npm run lint` runs the React Compiler rules that ship with Next 16. They reject `setState` called
 synchronously in an effect body and impure calls (`Date.now()`, `Math.random()`) during render — so
 prefer deriving state during render, remounting via `key`, or `useSyncExternalStore` over the
-"sync state in an effect" pattern. `src/lib/settings.ts` is the reference example.
+"sync state in an effect" pattern. `src/lib/settings/appSettings.ts` is the reference example.
 
 ## Architecture
 
-- `src/lib/ollama.ts` — the only code that talks to Ollama. `streamChat` reads the NDJSON stream
+`src/lib/` is organised by domain, one folder per subject, with no tests inside it:
+
+| Folder | Holds |
+|---|---|
+| `ollama/` | `client.ts`, the only code that talks to Ollama |
+| `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
+| `db/` | `database.ts`, the Dexie schema and every mutation |
+| `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
+| `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
+| `settings/` | `appSettings.ts` (the global settings store) and `sceneSettings.ts` |
+| `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
+| `storage/` | `store.ts`, the `localStorage` + `useSyncExternalStore` factory |
+| `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
+
+A new file goes in the folder of its subject. Inside `src/lib/` modules import each other with
+relative paths; components and tests use the `@/lib/...` alias. A file is not named after its
+folder (`ollama/client.ts`, not `ollama/ollama.ts`).
+
+- `src/lib/ollama/client.ts` — the only code that talks to Ollama. `streamChat` reads the NDJSON stream
   from `/api/chat` line by line. `ThinkTagSplitter` pulls `<think>…</think>` out of the content as
   it arrives (tags can be split across chunks, so a partial tail stays buffered); models that
   expose the `thinking` capability send it in its own field instead, and both paths feed the same
   `StreamDelta`.
-- `src/lib/db.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`,
+- `src/lib/db/database.ts` — Dexie/IndexedDB schema (`chats`, `messages`) plus all mutations. `systemPrompt`,
   `model` and `options` live **on the chat row**, which is what makes them per-conversation. `Message.stats`
   holds the timings from the stream's final chunk; it is optional because messages written before
   it existed — and answers stopped mid-stream — have none, so every reader must handle its absence.
-- `src/lib/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
+- `src/lib/storage/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
   settings and locale. `getServerSnapshot` must keep returning the defaults, otherwise the static
   HTML and the hydrated client disagree; `getSnapshot` must return a stable reference or React
   re-renders forever.
-- `src/lib/settings.ts` — `baseUrl`, default model and default system prompt. An empty
+- `src/lib/settings/appSettings.ts` — `baseUrl`, default model and default system prompt. An empty
   `defaultSystemPrompt` means "use the translated `prompt.default`", which is what keeps a new
   chat's prompt in the current language.
-- `src/lib/i18n.ts` + `src/lib/locales/` — translations. `pt.ts` is the contract: its keys define
+- `src/lib/i18n/translate.ts` + `src/lib/i18n/locales/` — translations. `pt.ts` is the contract: its keys define
   `MessageKey`, and `en.ts` is typed as `Messages`, so a missing key fails the build. Adding a
   language means adding a dictionary and an entry in `LOCALES`. On first visit the locale comes
   from `navigator.languages`; after that it lives in `localStorage`.
@@ -108,13 +129,13 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 - `src/components/ChatView.tsx` — send/stream/stop/regenerate/revert. Streaming text lives in
   component state and is only written to Dexie once the stream ends (including on abort, so a
   stopped answer is kept).
-- `src/lib/chatOptions.ts` — the per-chat generation parameters, their ranges and their clamping.
+- `src/lib/chat/chatOptions.ts` — the per-chat generation parameters, their ranges and their clamping.
   Pure and testable; `ollama.ts` owns the wire format and converts to the snake_case names the API
   expects. `Chat.options` is optional, so chats created before the feature fall back to
   `DEFAULT_CHAT_OPTIONS` through `withOptions` — the same pattern as `Message.stats`. Adding it did
   **not** need a Dexie version bump, because only indexes live in the schema string and `options` is
   not indexed.
-- `src/lib/messages.ts` — `isLastAnswer`, `countAfter` and `isUnansweredQuestion` decide which
+- `src/lib/chat/messages.ts` — `isLastAnswer`, `countAfter` and `isUnansweredQuestion` decide which
   per-message buttons show up. They are pure so the rules can be tested without rendering:
   regenerate belongs to the last answer, revert to any answer that still has messages after it, and
   resend to a question that is the last message in the chat. A stopped generation leaves a user
@@ -136,7 +157,7 @@ the label, since editing a question and editing an answer read differently.
 
 Editing swaps the rendered markdown for a textarea and writes through `updateMessage`, so it must
 not touch `createdAt` — that field is what `deleteMessagesFrom` cuts on, and moving it would break
-regenerate and revert for every message around it. `db.test.ts` pins that, and pins that `thinking`
+regenerate and revert for every message around it. `db/database.test.ts` pins that, and pins that `thinking`
 and `stats` survive an edit: `stats` describes the generation that happened, not the current text,
 so an edited answer keeps a token count that no longer matches what is on screen. That is deliberate
 — throwing the timings away would destroy more than it fixes.
@@ -175,7 +196,7 @@ profile later therefore leaves existing chats untouched, which is the only behav
 per conversation. There is deliberately no "which profile is this chat from" field: it would be a
 claim the chat cannot keep true once the user edits either side.
 
-`ChatConfig` in `src/lib/profiles.ts` is the shared shape, and `ChatConfigFields` the shared form —
+`ChatConfig` in `src/lib/profiles/profileConfig.ts` is the shared shape, and `ChatConfigFields` the shared form —
 chat settings and the profile editor render the same fields, so a new generation parameter is added
 once. The `scope` prop only swaps the labels that must read differently ("Modelo deste chat" vs
 "Modelo do perfil").
@@ -215,7 +236,7 @@ have to be guessed from the shape, and any JSON with a `name` would pass. `id`, 
 `updatedAt` are deliberately **left out**: they are database identity, not configuration, and
 re-importing a file must create a new profile rather than silently overwrite one.
 
-`parseProfileFile` in `src/lib/profileFile.ts` draws the line between two kinds of wrong, and the
+`parseProfileFile` in `src/lib/profiles/profileFile.ts` draws the line between two kinds of wrong, and the
 distinction is the whole design:
 
 - **Wrong shape** — not JSON, no `kind`, an unknown `version`, or a field holding the wrong *type*
@@ -235,7 +256,7 @@ has no access to React. `ProfilesDialog` maps them to `profile.err*` keys.
 ### Sticking to the bottom
 
 `ChatView` keeps the transcript pinned to the bottom while an answer streams. The rule that decides
-whether the pin is still on lives in `src/lib/scroll.ts` (`nextPinned`) so it can be tested without a
+whether the pin is still on lives in `src/lib/ui/scroll.ts` (`nextPinned`) so it can be tested without a
 browser, and it is deliberately **not** "is the viewport near the bottom?".
 
 That was the original rule and it breaks in long chats. Measured against the running app (a mock
@@ -291,13 +312,13 @@ on the answer path**, though it and its tests are still here.
 
 The generation options fail *silently* when misspelled — Ollama ignores option keys it does not
 know, so a typo in `top_k` would simply do nothing. That is why the snake_case mapping is asserted
-in `ollama.stream.test.ts` rather than trusted, and why `num_predict: 5` was checked against the
+in `ollama/stream.test.ts` rather than trusted, and why `num_predict: 5` was checked against the
 real server to confirm it comes back as `eval_count: 5`.
 
 ### Image generation
 
 Ollama does not generate images, so a second server does: Stable Diffusion WebUI **Forge**, reached
-from the browser like Ollama is. `src/lib/forge.ts` is the only code that talks to it and mirrors
+from the browser like Ollama is. `src/lib/forge/client.ts` is the only code that talks to it and mirrors
 `ollama.ts`: `ForgeError` carries a `code` (never user-facing text), and `useDescribeError` maps it.
 `settings.forgeUrl` defaults to `http://127.0.0.1:7860`. Forge must start with
 `--api --cors-allow-origins=<this app's origin>`, the same two-gate story as `OLLAMA_ORIGINS`.
@@ -313,7 +334,7 @@ bump; messages written before them have neither.
   is rejected by the lint rules.
 - Clicking an image opens `ImageViewer`: a full-screen overlay, rendered through a portal into
   `document.body`, with the image fitted to the viewport. The wheel zooms around the cursor, drag
-  pans, double-click resets and Esc closes (`src/lib/zoom.ts` holds the math). The wheel listener is
+  pans, double-click resets and Esc closes (`src/lib/ui/zoom.ts` holds the math). The wheel listener is
   attached natively with `{ passive: false }`, because React's `onWheel` is passive and could not
   `preventDefault`, so the chat behind would scroll while zooming; the portal keeps the wheel from
   chaining into the chat's scroller. There is deliberately no click-to-close on the backdrop: the
@@ -346,7 +367,7 @@ bump; messages written before them have neither.
   goes in as a single user message (`sceneTranscript`, newest turns kept within a character budget)
   rather than as chat history, otherwise the model continues the story instead of describing it.
   Only `delta.content` is used; the reasoning is discarded.
-- Everything about that call lives in `settings.scene` (`src/lib/sceneSettings.ts`), edited in its
+- Everything about that call lives in `settings.scene` (`src/lib/settings/sceneSettings.ts`), edited in its
   own section of the settings dialog so the best combination can be found by trial: model, prompt,
   the full `ChatOptions` set (including reasoning effort), whether the chat's system prompt is sent
   as context, and the transcript character budget. It is global, not per chat, for the same reason
@@ -391,7 +412,7 @@ bump; messages written before them have neither.
   and cfg 1, and cfg 7 on it is wrong. 1024x1024 is also too large for SD 1.5.
 - Verified in the browser against a mock Forge (generate, spinner, render, regenerate hits Forge and
   not `/api/chat`). **Not verified against a real Forge**: the request body follows the documented
-  `/sdapi/v1/txt2img` fields, and `forge.test.ts` pins them.
+  `/sdapi/v1/txt2img` fields, and `forge/client.test.ts` pins them.
 
 ### Icons
 
@@ -407,7 +428,7 @@ Anything persisted stays in the language it was written in: a chat keeps the sys
 title it was created with. Only UI chrome follows the locale. A chat with no title yet stores `""`
 and renders `chat.untitled`, so an untouched chat still follows the current language.
 
-`src/lib/ollama.ts` has no access to React, so it throws `OllamaError` with a `code`; the UI turns
+`src/lib/ollama/client.ts` has no access to React, so it throws `OllamaError` with a `code`; the UI turns
 that into text via `useDescribeError`. Never put user-facing English or Portuguese in that file.
 
 ### Context window
@@ -456,13 +477,13 @@ a `TypeError` at the call site rather than anything resembling a permission erro
 reproduces on the dev machine.
 
 `crypto.randomUUID` was the first casualty — every chat and message id comes from it, so creating
-a chat threw `crypto.randomUUID is not a function`. `newId` in `src/lib/db.ts` now falls back to
+a chat threw `crypto.randomUUID is not a function`. `newId` in `src/lib/db/database.ts` now falls back to
 `crypto.getRandomValues`, which carries no such restriction, and assembles a v4 uuid by hand;
-`db.test.ts` pins the fallback with `randomUUID` removed, since it never runs otherwise.
+`db/database.test.ts` pins the fallback with `randomUUID` removed, since it never runs otherwise.
 
 Before reaching for another browser API, check whether it is secure-context-only. `crypto.subtle`,
 `navigator.clipboard`, service workers and `navigator.geolocation` all are. `navigator.languages`,
-used by `src/lib/i18n.ts`, is not.
+used by `src/lib/i18n/translate.ts`, is not.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

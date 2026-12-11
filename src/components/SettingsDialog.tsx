@@ -2,18 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
-import { useDescribeError } from "@/lib/errors";
-import { LOCALES, useLocale, useT, type Locale } from "@/lib/i18n";
-import { IMAGE_PARAM_LIMITS, listCheckpoints, normalizeImageParams } from "@/lib/forge";
-import { getVersion, type OllamaModel } from "@/lib/ollama";
+import { useDescribeError } from "@/lib/i18n/errors";
+import { LOCALES, useLocale, useT, type Locale } from "@/lib/i18n/translate";
+import { IMAGE_PARAM_LIMITS, listCheckpoints, normalizeImageParams } from "@/lib/forge/client";
+import { getVersion, type OllamaModel } from "@/lib/ollama/client";
 import {
   DEFAULT_SCENE_SETTINGS,
   TRANSCRIPT_CHARS_LIMITS,
   clampTranscriptChars,
   normalizeSceneSettings,
   type SceneSettings,
-} from "@/lib/sceneSettings";
-import type { Settings } from "@/lib/settings";
+} from "@/lib/settings/sceneSettings";
+import type { Settings } from "@/lib/settings/appSettings";
 
 interface SettingsDialogProps {
   settings: Settings;

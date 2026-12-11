@@ -2,15 +2,15 @@
 
 import { Info } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useLocale, useT } from "@/lib/i18n";
-import type { ChatStats } from "@/lib/ollama";
+import { useLocale, useT } from "@/lib/i18n/translate";
+import type { ChatStats } from "@/lib/ollama/client";
 import {
   contextUsage,
   formatCount,
   formatDuration,
   formatRatio,
   tokensPerSecond,
-} from "@/lib/stats";
+} from "@/lib/ui/stats";
 
 const PANEL_WIDTH = 264;
 const PANEL_HEIGHT = 320;

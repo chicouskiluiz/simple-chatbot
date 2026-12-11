@@ -6,9 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
-import { useDescribeError } from "@/lib/errors";
-import { useT } from "@/lib/i18n";
-import { generateImage, unloadCheckpoint, type ImageParams } from "@/lib/forge";
+import { useDescribeError } from "@/lib/i18n/errors";
+import { useT } from "@/lib/i18n/translate";
+import { generateImage, unloadCheckpoint, type ImageParams } from "@/lib/forge/client";
 import {
   countAfter,
   isImageAnswer,
@@ -17,10 +17,10 @@ import {
   sceneTranscript,
   sceneUserContent,
   textHistory,
-} from "@/lib/messages";
-import { withOptions } from "@/lib/chatOptions";
-import type { SceneSettings } from "@/lib/sceneSettings";
-import { nextPinned } from "@/lib/scroll";
+} from "@/lib/chat/messages";
+import { withOptions } from "@/lib/chat/chatOptions";
+import type { SceneSettings } from "@/lib/settings/sceneSettings";
+import { nextPinned } from "@/lib/ui/scroll";
 import {
   addMessage,
   db,
@@ -31,14 +31,14 @@ import {
   updateMessage,
   type Chat,
   type Message,
-} from "@/lib/db";
+} from "@/lib/db/database";
 import {
   streamChat,
   unloadModel,
   type ChatMessage,
   type ChatStats,
   type OllamaModel,
-} from "@/lib/ollama";
+} from "@/lib/ollama/client";
 
 interface ChatViewProps {
   chat: Chat;

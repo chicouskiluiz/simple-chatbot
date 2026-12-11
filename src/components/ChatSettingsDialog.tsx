@@ -3,10 +3,10 @@
 import { BookmarkPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
-import { createProfile, updateChat, type Chat } from "@/lib/db";
-import { useT } from "@/lib/i18n";
-import { configFromChat, normalizeConfig, normalizeProfileName, type ChatConfig } from "@/lib/profiles";
-import type { OllamaModel } from "@/lib/ollama";
+import { createProfile, updateChat, type Chat } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
+import { configFromChat, normalizeConfig, normalizeProfileName, type ChatConfig } from "@/lib/profiles/profileConfig";
+import type { OllamaModel } from "@/lib/ollama/client";
 
 interface ChatSettingsDialogProps {
   chat: Chat;

@@ -7,12 +7,12 @@ import { NewChatDialog } from "@/components/NewChatDialog";
 import { ProfilesDialog } from "@/components/ProfilesDialog";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { Sidebar } from "@/components/Sidebar";
-import { createChat, db, type Profile } from "@/lib/db";
-import { useDescribeError } from "@/lib/errors";
-import { useLocale, useT } from "@/lib/i18n";
-import { configFromProfile } from "@/lib/profiles";
-import { listModels, type OllamaModel } from "@/lib/ollama";
-import { useSettings } from "@/lib/settings";
+import { createChat, db, type Profile } from "@/lib/db/database";
+import { useDescribeError } from "@/lib/i18n/errors";
+import { useLocale, useT } from "@/lib/i18n/translate";
+import { configFromProfile } from "@/lib/profiles/profileConfig";
+import { listModels, type OllamaModel } from "@/lib/ollama/client";
+import { useSettings } from "@/lib/settings/appSettings";
 
 interface Connection {
   models: OllamaModel[];

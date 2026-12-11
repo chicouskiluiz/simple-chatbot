@@ -3,9 +3,9 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { ChatSettingsDialog } from "./ChatSettingsDialog";
-import type { Chat } from "@/lib/db";
-import { useT } from "@/lib/i18n";
-import type { OllamaModel } from "@/lib/ollama";
+import type { Chat } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
+import type { OllamaModel } from "@/lib/ollama/client";
 
 interface ChatHeaderProps {
   chat: Chat;

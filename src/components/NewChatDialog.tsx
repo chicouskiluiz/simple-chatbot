@@ -3,9 +3,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { useEffect, useState } from "react";
 import { ProfileSummary } from "./ProfileSummary";
-import { db, type Profile } from "@/lib/db";
-import { useT } from "@/lib/i18n";
-import type { OllamaModel } from "@/lib/ollama";
+import { db, type Profile } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
+import type { OllamaModel } from "@/lib/ollama/client";
 
 interface NewChatDialogProps {
   models: OllamaModel[];

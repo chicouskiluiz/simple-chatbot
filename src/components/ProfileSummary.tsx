@@ -1,9 +1,9 @@
 "use client";
 
-import { withOptions } from "@/lib/chatOptions";
-import type { Profile } from "@/lib/db";
-import { useT } from "@/lib/i18n";
-import { shouldWarnMissingModel } from "@/lib/profiles";
+import { withOptions } from "@/lib/chat/chatOptions";
+import type { Profile } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
+import { shouldWarnMissingModel } from "@/lib/profiles/profileConfig";
 
 interface ProfileSummaryProps {
   profile: Profile;

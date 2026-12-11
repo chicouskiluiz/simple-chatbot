@@ -5,29 +5,29 @@ import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
 import { ProfileSummary } from "./ProfileSummary";
-import { DEFAULT_CHAT_OPTIONS } from "@/lib/chatOptions";
+import { DEFAULT_CHAT_OPTIONS } from "@/lib/chat/chatOptions";
 import {
   createProfile,
   db,
   deleteProfile,
   updateProfile,
   type Profile,
-} from "@/lib/db";
-import { useT } from "@/lib/i18n";
+} from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
 import {
   configFromProfile,
   normalizeConfig,
   normalizeProfileName,
   type ChatConfig,
-} from "@/lib/profiles";
+} from "@/lib/profiles/profileConfig";
 import {
   parseProfileFile,
   profileFileName,
   toProfileFile,
   type ImportErrorCode,
-} from "@/lib/profileFile";
-import type { MessageKey } from "@/lib/i18n";
-import type { OllamaModel } from "@/lib/ollama";
+} from "@/lib/profiles/profileFile";
+import type { MessageKey } from "@/lib/i18n/translate";
+import type { OllamaModel } from "@/lib/ollama/client";
 
 interface ProfilesDialogProps {
   models: OllamaModel[];
