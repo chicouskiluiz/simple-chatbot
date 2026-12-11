@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useT } from "./i18n";
+import { ForgeError } from "./forge";
 import { OllamaError } from "./ollama";
 
 export function useDescribeError() {
@@ -17,6 +18,18 @@ export function useDescribeError() {
             return t("error.status", { status: error.status ?? "?" });
           case "empty":
             return t("error.empty");
+          case "server":
+            return error.message;
+        }
+      }
+      if (error instanceof ForgeError) {
+        switch (error.code) {
+          case "unreachable":
+            return t("error.forgeUnreachable");
+          case "status":
+            return t("error.forgeStatus", { status: error.status ?? "?" });
+          case "empty":
+            return t("error.forgeEmpty");
           case "server":
             return error.message;
         }
