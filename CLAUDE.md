@@ -121,8 +121,9 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
   message with no answer, and then regenerate and revert both apply to the answer above it while the
   orphan question gets resend — revert is still what removes the orphan instead of answering it.
 
-The answer action row is, in order: regenerate, edit, revert, delete, stats. Edit and delete apply
-to **any** answer, unlike regenerate (last answer only) and revert (needs messages after it).
+The answer action row is, in order: regenerate, edit, revert, scene image, delete, stats. Edit and
+delete apply to **any** answer, unlike regenerate (last answer only) and revert (needs messages
+after it). Scene image applies to any text answer, never to an image answer (see Image generation).
 
 The question action row is, in order: resend, edit — nothing else. Edit applies to **any** question;
 resend only to one that ends the chat, which is the shape a failed or aborted generation leaves
@@ -292,6 +293,105 @@ The generation options fail *silently* when misspelled — Ollama ignores option
 know, so a typo in `top_k` would simply do nothing. That is why the snake_case mapping is asserted
 in `ollama.stream.test.ts` rather than trusted, and why `num_predict: 5` was checked against the
 real server to confirm it comes back as `eval_count: 5`.
+
+### Image generation
+
+Ollama does not generate images, so a second server does: Stable Diffusion WebUI **Forge**, reached
+from the browser like Ollama is. `src/lib/forge.ts` is the only code that talks to it and mirrors
+`ollama.ts`: `ForgeError` carries a `code` (never user-facing text), and `useDescribeError` maps it.
+`settings.forgeUrl` defaults to `http://127.0.0.1:7860`. Forge must start with
+`--api --cors-allow-origins=<this app's origin>`, the same two-gate story as `OLLAMA_ORIGINS`.
+
+The image button in the composer sends the typed text to `txt2img` instead of the chat model. It
+stores two messages: the user's prompt with `imagePrompt: true`, and an assistant message with
+`content: ""` and `images: Blob[]`. Both fields are optional and not indexed, so no Dexie version
+bump; messages written before them have neither.
+
+- Images are stored as `Blob`, not base64, to keep IndexedDB small. `MessageImages` turns them into
+  data URLs asynchronously (`FileReader`) rather than object URLs: an object URL created in render
+  or an effect and revoked in cleanup breaks under StrictMode, and `setState` inside an effect body
+  is rejected by the lint rules.
+- Clicking an image opens `ImageViewer`: a full-screen overlay, rendered through a portal into
+  `document.body`, with the image fitted to the viewport. The wheel zooms around the cursor, drag
+  pans, double-click resets and Esc closes (`src/lib/zoom.ts` holds the math). The wheel listener is
+  attached natively with `{ passive: false }`, because React's `onWheel` is passive and could not
+  `preventDefault`, so the chat behind would scroll while zooming; the portal keeps the wheel from
+  chaining into the chat's scroller. There is deliberately no click-to-close on the backdrop: the
+  image fills the whole stage, so a click is almost always a drag or a pan.
+- A scene image's description (its `content`) is hidden behind a `Collapsible`, the same
+  closed-by-default block the reasoning uses, so what was sent to Forge is one click away without
+  crowding the picture. `Collapsible` owns its open state; the bubble no longer does.
+- `settings.unloadForgeAfterImage` (off by default) calls Forge's `unload-checkpoint` after an image
+  is stored, which frees the VRAM and the RAM the models were offloaded to. Forge has no such
+  setting of its own. It is a trade: the next image reloads everything from disk (about a minute on
+  the dev machine), so it is off unless the RAM is needed. It runs only after a successful image,
+  not on failure or abort, because unloading while a job may still be running is not something to
+  do blindly, and it is best-effort like the Ollama unload. Verified against a mock Forge that logs
+  request order: `txt2img` then `unload-checkpoint` when on, `txt2img` alone when off.
+- `textHistory` removes image answers from the payload sent to Ollama. The prompt that asked for
+  the image stays, so the model still sees that it was asked.
+- `imagePrompt` is what routes regenerate and resend. Regenerating an image answer re-calls Forge
+  with the question above it; resending an unanswered `imagePrompt` message does the same instead
+  of sending it to the chat model. Image answers have no edit button.
+- An image answer's `content` is the prompt Forge received when it was not the user's own text: a
+  scene image stores the description there, so it shows under the picture and regenerate redraws
+  from it without asking the chat model again. For a plain image prompt `content` stays empty and
+  the prompt is the `imagePrompt` message above it.
+- Ollama and Forge share the GPU, so the chat model is unloaded before every Forge call:
+  `unloadModel` posts `keep_alive: 0` to `/api/generate`, which is the supported way (a short
+  timeout is not needed). It is best-effort and failures are swallowed, since the image should still
+  be attempted. The next chat message pays the reload.
+- The scene button asks a model to describe the current scene, then unloads it in a `finally` (so a
+  failed or stopped description still frees the GPU) and passes the text to Forge. The conversation
+  goes in as a single user message (`sceneTranscript`, newest turns kept within a character budget)
+  rather than as chat history, otherwise the model continues the story instead of describing it.
+  Only `delta.content` is used; the reasoning is discarded.
+- Everything about that call lives in `settings.scene` (`src/lib/sceneSettings.ts`), edited in its
+  own section of the settings dialog so the best combination can be found by trial: model, prompt,
+  the full `ChatOptions` set (including reasoning effort), whether the chat's system prompt is sent
+  as context, and the transcript character budget. It is global, not per chat, for the same reason
+  as `imageParams`. Empty `model` means the chat's model and empty `systemPrompt` means the
+  translated `prompt.scene`, the same convention as `defaultSystemPrompt`; "Restore defaults"
+  resets the section. The fields are `ChatConfigFields` with `scope="scene"`, so a new generation
+  parameter still gets added once. Both models (the scene one and the chat's) are unloaded before
+  Forge, since either may be resident.
+- The default is `think: "high"`, because reasoning makes the model follow the format rules in
+  `prompt.scene` more closely, and `numPredict` stays uncapped: reasoning tokens count against it,
+  and a cap that cuts the model off while it is still thinking leaves an empty description.
+  Measured with Qwen3.5 9B, the same scene took 25 s with high reasoning against 3 s without. A
+  different `numCtx` than the chat's makes Ollama reload the model, which costs time.
+- `settings.ts` normalizes nested groups (`imageParams`, `scene`) field by field on read, so a
+  field added later is filled from the defaults instead of the whole saved group being replaced.
+- Verified against the real Ollama with a mock Forge that asks `/api/ps` at the moment it is
+  called: the model is loaded before the click and `[]` when Forge is reached, for both the scene
+  button and the composer button.
+- The settings dialog is grouped into three sections under one title: chat (language, Ollama
+  address, default model, default system prompt), image generation (Forge address, unload toggle,
+  size, steps, cfg, negative prompt) and scene description. A new setting goes into the section
+  whose feature it belongs to, not at the end of the form.
+- `imageParams.complementaryPrompt` (empty by default) is appended to the prompt of **every** image
+  sent to Forge, the scene description and a prompt typed in the composer alike, by `withComplement`
+  inside `generateImage`, which is why it sits with the image settings and not with the scene ones.
+  It is joined with a comma, or with a space when the prompt already ends in punctuation (a scene
+  description ends in a full stop). It is never stored on the message: a scene image keeps only the
+  description in `content`, so regenerate applies whatever complement is current. Verified end to end
+  against the real Ollama and a mock Forge: the prompt Forge received ended with the complement for
+  both paths.
+- `imageParams.negativePrompt` is sent as `negative_prompt` on every `txt2img`. Base models such as
+  Chroma depend on it: the same prompt, steps and cfg came out sharp with it and blurry without it.
+  Forge ignores it at cfg 1, so distilled models are unaffected. An **empty** string is kept and
+  sent as empty, because clearing the field is how to turn it off; only a missing or non-string
+  value falls back to the default, which is what gives settings saved before the field existed the
+  default. Verified against a mock Forge that logs the request body.
+- Size, steps and cfg live in `settings.imageParams` (global, not per chat), edited in the settings
+  dialog and clamped by `normalizeImageParams`: out-of-range numbers are clamped and sizes snap to
+  a multiple of 8, never rejected. They are global because the checkpoint is too: it is whichever
+  one Forge has loaded, chosen in Forge, so the right values follow the model, not the chat.
+  `DEFAULT_IMAGE_PARAMS` (1024x1024, 25 steps, cfg 7) suits SDXL; Flux.2 Klein wants about 4 steps
+  and cfg 1, and cfg 7 on it is wrong. 1024x1024 is also too large for SD 1.5.
+- Verified in the browser against a mock Forge (generate, spinner, render, regenerate hits Forge and
+  not `/api/chat`). **Not verified against a real Forge**: the request body follows the documented
+  `/sdapi/v1/txt2img` fields, and `forge.test.ts` pins them.
 
 ### Icons
 
