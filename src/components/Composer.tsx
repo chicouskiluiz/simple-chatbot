@@ -2,7 +2,7 @@
 
 import { ArrowUp, ChevronsRight, ImagePlus, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/translate";
 
 interface ComposerProps {
   disabled?: boolean;

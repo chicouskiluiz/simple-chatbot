@@ -3,8 +3,8 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { Bookmark, Pencil, Plus, Settings, X } from "lucide-react";
 import { useState } from "react";
-import { db, deleteChat, updateChat, type Chat } from "@/lib/db";
-import { useT } from "@/lib/i18n";
+import { db, deleteChat, updateChat, type Chat } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
 
 interface SidebarProps {
   activeChatId: string | null;

@@ -11,10 +11,10 @@ import {
   type ChatOptions,
   type SliderKey,
   type ThinkLevel,
-} from "@/lib/chatOptions";
-import { useT, type MessageKey } from "@/lib/i18n";
-import type { ChatConfig } from "@/lib/profiles";
-import type { OllamaModel } from "@/lib/ollama";
+} from "@/lib/chat/chatOptions";
+import { useT, type MessageKey } from "@/lib/i18n/translate";
+import type { ChatConfig } from "@/lib/profiles/profileConfig";
+import type { OllamaModel } from "@/lib/ollama/client";
 
 interface ChatConfigFieldsProps {
   config: ChatConfig;

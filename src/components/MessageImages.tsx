@@ -2,7 +2,7 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/translate";
 import { ImageViewer } from "./ImageViewer";
 
 function BlobImage({ blob }: { blob: Blob }) {

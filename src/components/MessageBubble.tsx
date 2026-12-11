@@ -11,9 +11,9 @@ import {
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { Message } from "@/lib/db";
-import { useT } from "@/lib/i18n";
-import { isImageAnswer } from "@/lib/messages";
+import type { Message } from "@/lib/db/database";
+import { useT } from "@/lib/i18n/translate";
+import { isImageAnswer } from "@/lib/chat/messages";
 import { Collapsible } from "./Collapsible";
 import { MessageEditor } from "./MessageEditor";
 import { MessageImages } from "./MessageImages";
