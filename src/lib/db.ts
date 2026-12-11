@@ -31,6 +31,8 @@ export interface Message {
   content: string;
   thinking?: string;
   stats?: ChatStats;
+  images?: Blob[];
+  imagePrompt?: boolean;
   createdAt: number;
 }
 
@@ -99,7 +101,7 @@ export async function addMessage(
   chatId: string,
   role: Role,
   content: string,
-  extra?: { thinking?: string; stats?: ChatStats },
+  extra?: { thinking?: string; stats?: ChatStats; images?: Blob[]; imagePrompt?: boolean },
 ): Promise<Message> {
   const message: Message = {
     id: newId(),
@@ -108,6 +110,8 @@ export async function addMessage(
     content,
     thinking: extra?.thinking,
     stats: extra?.stats,
+    images: extra?.images,
+    imagePrompt: extra?.imagePrompt,
     createdAt: Date.now(),
   };
   await db.messages.add(message);

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Message, Role } from "./db";
-import { countAfter, isLastAnswer, isUnansweredQuestion } from "./messages";
+import {
+  countAfter,
+  isImageAnswer,
+  isLastAnswer,
+  isUnansweredQuestion,
+  sceneTranscript,
+  sceneUserContent,
+  textHistory,
+} from "./messages";
 
 function conversation(roles: string): Message[] {
   return [...roles].map((letter, i) => ({
@@ -142,5 +150,67 @@ describe("button availability", () => {
     expect(isUnansweredQuestion(messages, 1)).toBe(false);
     expect(canRegenerate(messages, 1)).toBe(true);
     expect(isUnansweredQuestion(messages, 2)).toBe(true);
+  });
+});
+
+describe("textHistory", () => {
+  it("drops image answers and keeps everything else, including the image prompt", () => {
+    const [prompt, image, reply] = conversation("uaa");
+    prompt.imagePrompt = true;
+    image.images = [new Blob(["x"], { type: "image/png" })];
+
+    expect(textHistory([prompt, image, reply]).map((m) => m.id)).toEqual(["m0", "m2"]);
+  });
+
+  it("does not treat an empty images array as an image answer", () => {
+    const [answer] = conversation("a");
+    answer.images = [];
+
+    expect(isImageAnswer(answer)).toBe(false);
+  });
+});
+
+describe("sceneTranscript", () => {
+  const labels = { user: "U", assistant: "A" };
+
+  it("labels each turn by role, in order, separated by a blank line", () => {
+    expect(sceneTranscript(conversation("uau"), labels, 1000)).toBe("U: u0\n\nA: a1\n\nU: u2");
+  });
+
+  it("skips image answers", () => {
+    const messages = conversation("uau");
+    messages[1].images = [new Blob(["x"], { type: "image/png" })];
+
+    expect(sceneTranscript(messages, labels, 1000)).toBe("U: u0\n\nU: u2");
+  });
+
+  it("drops the oldest turns first when over budget, keeping the last one", () => {
+    const messages = conversation("uauau");
+
+    expect(sceneTranscript(messages, labels, 12)).toBe("A: a3\n\nU: u4");
+    expect(sceneTranscript(messages, labels, 1)).toBe("U: u4");
+  });
+});
+
+describe("sceneUserContent", () => {
+  const parts = {
+    chatInstructions: "Você é a narradora.",
+    chatInstructionsHeading: "Instruções:",
+    conversationHeading: "Conversa:",
+    transcript: "U: oi",
+    request: "Descreva.",
+  };
+
+  it("puts the chat instructions before the conversation when there are any", () => {
+    expect(sceneUserContent(parts)).toBe(
+      "Instruções:\nVocê é a narradora.\n\nConversa:\n\nU: oi\n\nDescreva.",
+    );
+  });
+
+  it("leaves the instructions block out when empty or blank", () => {
+    const expected = "Conversa:\n\nU: oi\n\nDescreva.";
+
+    expect(sceneUserContent({ ...parts, chatInstructions: "" })).toBe(expected);
+    expect(sceneUserContent({ ...parts, chatInstructions: "  \n " })).toBe(expected);
   });
 });

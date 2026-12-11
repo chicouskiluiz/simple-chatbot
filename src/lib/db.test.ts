@@ -388,3 +388,30 @@ describe("profiles", () => {
     });
   });
 });
+
+describe("image messages", () => {
+  it("stores and reads back an image blob with its bytes", async () => {
+    const chat = await createChat("m", "");
+    const bytes = [137, 80, 78, 71];
+    const message = await addMessage(chat.id, "assistant", "", {
+      images: [new Blob([new Uint8Array(bytes)], { type: "image/png" })],
+    });
+
+    const stored = await db.messages.get(message.id);
+
+    expect(stored?.images).toHaveLength(1);
+    expect(stored?.images?.[0].type).toBe("image/png");
+    expect(Array.from(new Uint8Array(await stored!.images![0].arrayBuffer()))).toEqual(bytes);
+  });
+
+  it("keeps the image and imagePrompt flag through an edit of the content", async () => {
+    const chat = await createChat("m", "");
+    const question = await addMessage(chat.id, "user", "um gato", { imagePrompt: true });
+
+    await updateMessage(question.id, { content: "um cachorro" });
+
+    const stored = await db.messages.get(question.id);
+    expect(stored?.content).toBe("um cachorro");
+    expect(stored?.imagePrompt).toBe(true);
+  });
+});
