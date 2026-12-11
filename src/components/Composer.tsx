@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, ChevronsRight, Square } from "lucide-react";
+import { ArrowUp, ChevronsRight, ImagePlus, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
 
@@ -9,6 +9,7 @@ interface ComposerProps {
   streaming?: boolean;
   canContinue?: boolean;
   onSend: (text: string) => void;
+  onGenerateImage: (text: string) => void;
   onContinue: () => void;
   onStop: () => void;
 }
@@ -18,6 +19,7 @@ export function Composer({
   streaming,
   canContinue,
   onSend,
+  onGenerateImage,
   onContinue,
   onStop,
 }: ComposerProps) {
@@ -36,6 +38,13 @@ export function Composer({
     const value = text.trim();
     if (!value || disabled || streaming) return;
     onSend(value);
+    setText("");
+  };
+
+  const generateImage = () => {
+    const value = text.trim();
+    if (!value || streaming) return;
+    onGenerateImage(value);
     setText("");
   };
 
@@ -60,6 +69,19 @@ export function Composer({
           }}
           className="max-h-50 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-zinc-600 disabled:cursor-not-allowed"
         />
+
+        {!streaming && (
+          <button
+            type="button"
+            onClick={generateImage}
+            disabled={empty}
+            title={t("composer.generateImage")}
+            aria-label={t("composer.generateImage")}
+            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-zinc-400"
+          >
+            <ImagePlus size={16} />
+          </button>
+        )}
 
         {streaming ? (
           <button
