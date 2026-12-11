@@ -15,6 +15,10 @@ machine's own IndexedDB.
   answers; your own messages carry no buttons)
 - **Continue**: with the input empty, the send button becomes Continue, which asks the model for
   another answer without you typing anything
+- **Image generation** through a [Forge](#image-generation-with-forge) server: an image button next
+  to send turns the typed text into a picture, and every text answer has a button that asks a model
+  to describe the current scene and draws it
+- Click an image to open it full screen: the mouse wheel zooms, drag moves it
 - English and Brazilian Portuguese, switchable in settings
 
 ## Language
@@ -25,13 +29,14 @@ can change it under **Settings → Idioma/Language**, and the choice is remember
 Only the interface is translated. Chats keep the title and system prompt they were created with, so
 switching languages never rewrites your data.
 
-To add another language, copy `src/lib/locales/en.ts`, translate the values, and register it in
-`LOCALES` in `src/lib/i18n.ts`. TypeScript will point out any key you missed.
+To add another language, copy `src/lib/i18n/locales/en.ts`, translate the values, and register it in
+`LOCALES` in `src/lib/i18n/translate.ts`. TypeScript will point out any key you missed.
 
 ## Requirements
 
 - Node 20.9 or newer (tested on 22 and 24) — `nvm use` reads `.nvmrc`
 - An Ollama instance reachable over the network
+- Optional, for image generation: a [Forge](#image-generation-with-forge) server
 
 ## Running
 
@@ -41,9 +46,10 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The Ollama address, the default model and the default system prompt
-live behind the settings button at the bottom of the sidebar. The default is
-`http://192.168.1.4:11434`.
+Open <http://localhost:3000>. Everything global lives behind the settings button at the bottom of
+the sidebar, in three sections: **chat** (language, Ollama address, default model, default system
+prompt), **image generation** (Forge address and parameters) and **scene description**. The default
+Ollama address is `http://192.168.1.4:11434`.
 
 To produce the static build (the `out/` folder can be served by any file server):
 
@@ -60,8 +66,11 @@ npm run test:watch
 
 Vitest, no network and no browser needed. The suite covers the parts that can fail silently: the
 NDJSON stream parser, the `<think>` tag splitter, the context-window lookup and its fallbacks, the
-IndexedDB deletions, the preference store, and translation interpolation. UI components are
-deliberately not tested.
+IndexedDB deletions, the preference store, translation interpolation, the Forge request bodies
+(field names are pinned, since a misspelled one is silently ignored) and the settings that get
+filled in from defaults. UI components are deliberately not tested.
+
+The tests live in `src/__tests__/lib/`, a tree that mirrors `src/lib/`.
 
 ## Using it from another machine on the network
 
@@ -103,12 +112,91 @@ two variables — or the service being down.
 > Serve the page over `http://` or `file://`. A page on `https://` cannot call an Ollama on
 > `http://` (the browser's mixed-content block).
 
+## Image generation with Forge
+
+Ollama does not generate images, so a second server does. The app talks to a
+[Stable Diffusion WebUI Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge) server
+through its A1111-style API (`/sdapi/v1/txt2img`, `/sdapi/v1/sd-models` and
+`/sdapi/v1/unload-checkpoint`), straight from the browser, like it does with Ollama. It is optional:
+without Forge the chat works as before and only the image buttons fail.
+
+It was built and checked against [Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic)
+(the `neo` branch of `sd-webui-forge-classic`), which keeps that API and supports newer models such
+as Chroma1-HD and Flux.2 Klein. The original Forge is no longer updated; it should expose the same
+endpoints, but it was not tried.
+
+### Starting Forge
+
+Forge has to be started with the API on and with the page's origin allowed, the same two gates as
+for Ollama. In `webui-user.bat` (Windows) or `webui-user.sh`:
+
+```bash
+COMMANDLINE_ARGS=--api --cors-allow-origins=http://localhost:3000
+```
+
+`--api` exposes the endpoints. `--cors-allow-origins` takes the origin the page is served from; list
+several separated by commas, without spaces. Then open **Settings → Image generation** (the
+section is called *Configurações de geração de imagem* in Portuguese), set the Forge address
+(default `http://127.0.0.1:7860`) and press **Test**, which reports how many checkpoints Forge lists.
+
+Choosing the model is done in Forge, not in the app: the app generates with whatever checkpoint
+Forge has selected. Models that need a separate text encoder or VAE, such as Chroma1-HD (T5 and the
+Flux VAE), need those selected in Forge too.
+
+### Using it
+
+- **Image button** (next to send): the typed text goes to Forge as the prompt, instead of to the chat
+  model.
+- **Scene button** (clapperboard icon, on a text answer): a model reads the conversation up to that
+  answer and writes a description of the current scene in English, and that description goes to Forge.
+  It is kept under a collapsed **Scene description** block below the picture, and *regenerate*
+  redraws from it without asking the model again.
+- **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
+  it, double-click resets and Esc closes. The download button appears on hover.
+
+### Settings
+
+Under *Image generation*:
+
+| Setting | What it does |
+|---|---|
+| Forge address | Where `txt2img` is sent. |
+| Unload Forge after each image | Off by default. Frees the VRAM and RAM Forge holds, at the cost of reloading the models on the next image. |
+| Width, height, steps, CFG | Sent with every image. They follow the model, not the chat, because the model is the one Forge has loaded. |
+| Complementary prompt | Appended to the end of **every** prompt sent to Forge, typed or described. Meant for style and quality. Empty adds nothing. |
+| Negative prompt | What the model should avoid. Forge ignores it at CFG 1. Clearing the field sends nothing. |
+
+Reasonable starting points, to be tuned:
+
+| Model | Steps | CFG | Negative prompt |
+|---|---|---|---|
+| SDXL and similar | about 25 | about 7 | useful |
+| Chroma1-HD | about 40 | about 3 | essential: without it the images came out blurry |
+| Distilled models (Flux.2 Klein) | about 4 | 1 | ignored at CFG 1 |
+
+Under *Scene description*, everything about the call that writes the description can be tuned, which
+makes it easy to find the best combination by trial: the model (empty uses the chat's), the prompt
+(empty uses the built-in one), the generation parameters including the **reasoning level**, whether
+the chat's system prompt is sent as context, and how much of the conversation is sent. Reasoning is
+on *high* by default because it follows the format instructions more closely, at the price of a
+slower description. *Restore defaults* resets the section.
+
+### Memory
+
+Ollama and Forge usually share one GPU. Before every Forge call the app unloads the Ollama models
+(`keep_alive: 0`), so the next chat message pays the reload. Forge keeps its own models loaded after
+an image; turn on *Unload Forge after each image* if you need that memory back, knowing the next
+image then reloads them from disk, which can take about a minute with a 9B model.
+
 ## Where the data lives
 
-Everything stays local; nothing leaves your machine beyond the messages sent to Ollama:
+Everything stays local, apart from what is sent to the servers you configured: the messages go to
+Ollama, and the image prompts go to Forge.
 
-- Chats and messages: IndexedDB (`simple-chatbot`)
-- Settings: `localStorage` (`simple-chatbot:settings`)
+- Chats, messages and generated images: IndexedDB (`simple-chatbot`). Images are stored as binary
+  blobs, so a long image chat grows the database.
+- Settings, including the Forge address and the image parameters: `localStorage`
+  (`simple-chatbot:settings`)
 
 Clearing the site data wipes the history.
 
