@@ -1,14 +1,25 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/errors";
 import { useT } from "@/lib/i18n";
-import { countAfter, isLastAnswer, isUnansweredQuestion } from "@/lib/messages";
+import { generateImage, unloadCheckpoint, type ImageParams } from "@/lib/forge";
+import {
+  countAfter,
+  isImageAnswer,
+  isLastAnswer,
+  isUnansweredQuestion,
+  sceneTranscript,
+  sceneUserContent,
+  textHistory,
+} from "@/lib/messages";
 import { withOptions } from "@/lib/chatOptions";
+import type { SceneSettings } from "@/lib/sceneSettings";
 import { nextPinned } from "@/lib/scroll";
 import {
   addMessage,
@@ -23,6 +34,7 @@ import {
 } from "@/lib/db";
 import {
   streamChat,
+  unloadModel,
   type ChatMessage,
   type ChatStats,
   type OllamaModel,
@@ -31,15 +43,29 @@ import {
 interface ChatViewProps {
   chat: Chat;
   baseUrl: string;
+  forgeUrl: string;
+  unloadForgeAfterImage: boolean;
+  imageParams: ImageParams;
+  scene: SceneSettings;
   models: OllamaModel[];
 }
+
+type ImagePhase = "describing" | "drawing";
 
 interface StreamState {
   content: string;
   thinking: string;
 }
 
-export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
+export function ChatView({
+  chat,
+  baseUrl,
+  forgeUrl,
+  unloadForgeAfterImage,
+  imageParams,
+  scene,
+  models,
+}: ChatViewProps) {
   const t = useT();
   const describeError = useDescribeError();
   const messages = useLiveQuery(
@@ -49,6 +75,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   );
 
   const [stream, setStream] = useState<StreamState | null>(null);
+  const [phase, setPhase] = useState<ImagePhase | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -98,7 +125,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
       if (chat.systemPrompt.trim()) {
         payload.push({ role: "system", content: chat.systemPrompt });
       }
-      for (const m of history) {
+      for (const m of textHistory(history)) {
         payload.push({ role: m.role, content: m.content });
       }
       // Never stored: it tells the model to move on, and keeps the payload from ending
@@ -149,6 +176,112 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     [baseUrl, chat.id, chat.model, chat.options, chat.systemPrompt, describeError, t],
   );
 
+  const sceneModel = scene.model || chat.model;
+
+  const unload = useCallback(
+    async (...names: string[]) => {
+      const targets = [...new Set(names.filter(Boolean))];
+      await Promise.allSettled(targets.map((name) => unloadModel(baseUrl, name)));
+    },
+    [baseUrl],
+  );
+
+  const runImageJob = useCallback(
+    async (job: (signal: AbortSignal) => Promise<void>) => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      pinnedRef.current = true;
+      setError(null);
+
+      try {
+        await job(controller.signal);
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === "AbortError")) {
+          setError(describeError(e));
+        }
+      } finally {
+        abortRef.current = null;
+        setPhase(null);
+      }
+    },
+    [describeError],
+  );
+
+  const render = useCallback(
+    async (prompt: string, caption: string, signal: AbortSignal) => {
+      setPhase("drawing");
+      const image = await generateImage(forgeUrl, prompt, signal, imageParams);
+      await addMessage(chat.id, "assistant", caption, { images: [image] });
+
+      if (unloadForgeAfterImage) {
+        try {
+          await unloadCheckpoint(forgeUrl);
+        } catch {}
+      }
+    },
+    [chat.id, forgeUrl, imageParams, unloadForgeAfterImage],
+  );
+
+  const draw = useCallback(
+    (prompt: string, caption = "") =>
+      runImageJob(async (signal) => {
+        setPhase("drawing");
+        await unload(chat.model, scene.model);
+        await render(prompt, caption, signal);
+      }),
+    [chat.model, render, runImageJob, scene.model, unload],
+  );
+
+  const describeAndDraw = useCallback(
+    (upTo: Message[]) =>
+      runImageJob(async (signal) => {
+        setPhase("describing");
+        let description = "";
+
+        try {
+          const transcript = sceneTranscript(
+            upTo,
+            {
+              user: t("prompt.sceneRoleUser"),
+              assistant: t("prompt.sceneRoleAssistant"),
+            },
+            scene.maxTranscriptChars,
+          );
+
+          await streamChat(
+            baseUrl,
+            sceneModel,
+            [
+              { role: "system", content: scene.systemPrompt.trim() || t("prompt.scene") },
+              {
+                role: "user",
+                content: sceneUserContent({
+                  chatInstructions: scene.includeChatInstructions ? chat.systemPrompt : "",
+                  chatInstructionsHeading: t("prompt.sceneContext"),
+                  conversationHeading: t("prompt.sceneConversation"),
+                  transcript,
+                  request: t("prompt.sceneRequest"),
+                }),
+              },
+            ],
+            (delta) => {
+              description += delta.content;
+            },
+            scene.options,
+            signal,
+          );
+        } finally {
+          await unload(sceneModel, chat.model);
+        }
+
+        description = description.trim();
+        if (!description) throw new Error(t("error.sceneEmpty"));
+
+        await render(description, description, signal);
+      }),
+    [baseUrl, chat.model, chat.systemPrompt, render, runImageJob, scene, sceneModel, t, unload],
+  );
+
   const handleSend = async (text: string) => {
     if (messages.length === 0) {
       await updateChat(chat.id, { title: titleFrom(text) });
@@ -157,11 +290,31 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
     await run([...messages, message]);
   };
 
+  const handleGenerateImage = async (text: string) => {
+    if (messages.length === 0) {
+      await updateChat(chat.id, { title: titleFrom(text) });
+    }
+    await addMessage(chat.id, "user", text, { imagePrompt: true });
+    await draw(text);
+  };
+
   const handleRegenerate = async (message: Message) => {
     const index = messages.findIndex((m) => m.id === message.id);
     if (index === -1) return;
     await deleteMessagesFrom(chat.id, message.createdAt);
+    if (isImageAnswer(message)) {
+      const previous = messages[index - 1];
+      const prompt = message.content || (previous?.imagePrompt ? previous.content : "");
+      if (prompt) await draw(prompt, message.content);
+      return;
+    }
     await run(messages.slice(0, index));
+  };
+
+  const handleGenerateScene = async (message: Message) => {
+    const index = messages.findIndex((m) => m.id === message.id);
+    if (index === -1) return;
+    await describeAndDraw(messages.slice(0, index + 1));
   };
 
   const handleRevert = async (message: Message) => {
@@ -177,6 +330,11 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   };
 
   const handleResend = async () => {
+    const last = messages[messages.length - 1];
+    if (last?.imagePrompt) {
+      await draw(last.content);
+      return;
+    }
     await run(messages);
   };
 
@@ -194,6 +352,7 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
   };
 
   const stop = () => abortRef.current?.abort();
+  const busy = !!stream || phase !== null;
   const noModel = !chat.model;
 
   return (
@@ -214,25 +373,32 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
               key={message.id}
               message={message}
               onRegenerate={
-                !stream && isLastAnswer(messages, index)
+                !busy && isLastAnswer(messages, index)
                   ? () => handleRegenerate(message)
                   : undefined
               }
               onResend={
-                !stream && !noModel && isUnansweredQuestion(messages, index)
+                !busy && !noModel && isUnansweredQuestion(messages, index)
                   ? handleResend
                   : undefined
               }
               onRevert={
-                !stream && message.role === "assistant" && countAfter(messages, index) > 0
+                !busy && message.role === "assistant" && countAfter(messages, index) > 0
                   ? () => handleRevert(message)
                   : undefined
               }
               onEdit={
-                !stream ? (content: string) => handleEdit(message, content) : undefined
+                !busy && !isImageAnswer(message)
+                  ? (content: string) => handleEdit(message, content)
+                  : undefined
+              }
+              onGenerateScene={
+                !busy && !!sceneModel && message.role === "assistant" && !isImageAnswer(message)
+                  ? () => handleGenerateScene(message)
+                  : undefined
               }
               onDelete={
-                !stream && message.role === "assistant"
+                !busy && message.role === "assistant"
                   ? () => handleDelete(message)
                   : undefined
               }
@@ -253,6 +419,13 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
             />
           )}
 
+          {phase && (
+            <div className="flex items-center gap-2 text-sm text-zinc-500">
+              <Loader2 size={16} className="animate-spin" />
+              {t(phase === "describing" ? "chat.describingScene" : "chat.generatingImage")}
+            </div>
+          )}
+
           {error && (
             <div className="rounded-xl border border-red-900/60 bg-red-950/40 px-4 py-3 text-sm text-red-300">
               {error}
@@ -263,9 +436,10 @@ export function ChatView({ chat, baseUrl, models }: ChatViewProps) {
 
       <Composer
         disabled={noModel}
-        streaming={!!stream}
+        streaming={busy}
         canContinue={messages.length > 0}
         onSend={handleSend}
+        onGenerateImage={handleGenerateImage}
         onContinue={handleContinue}
         onStop={stop}
       />

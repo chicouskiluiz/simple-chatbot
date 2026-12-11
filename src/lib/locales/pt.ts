@@ -24,6 +24,16 @@ export const pt = {
   "chat.editHint": "Ctrl+Enter salva · Esc cancela",
   "chat.delete": "Excluir esta resposta",
   "chat.deleteConfirm": "Excluir esta resposta?",
+  "chat.generatingImage": "Gerando imagem…",
+  "chat.imageAlt": "Imagem gerada",
+  "chat.imageDownload": "Baixar imagem",
+  "chat.imageOpen": "Ampliar imagem",
+  "chat.sceneDescription": "Descrição da cena",
+  "settings.forgeUnload": "Descarregar o Forge após cada imagem",
+  "settings.forgeUnloadHint":
+    "Libera VRAM e RAM logo depois de gerar, mas a próxima imagem recarrega os modelos do disco, o que pode levar cerca de um minuto.",
+  "viewer.close": "Fechar",
+  "viewer.hint": "Roda do mouse dá zoom · arraste para mover · duplo clique restaura · Esc fecha",
   "chat.settings": "Configurações do chat",
   "chat.settingsHint": "Valem a partir da próxima mensagem enviada neste chat.",
   "chat.optTemperature": "Temperatura",
@@ -96,12 +106,22 @@ export const pt = {
   "composer.send": "Enviar (Enter)",
   "composer.continue": "Continuar",
   "composer.stop": "Parar geração",
+  "composer.generateImage": "Gerar imagem com este texto",
   "composer.hint": "Enter envia · Shift+Enter quebra linha",
 
   "settings.title": "Configurações",
   "settings.language": "Idioma",
   "settings.baseUrl": "Endereço do Ollama",
   "settings.test": "Testar",
+  "settings.forgeUrl": "Endereço do Forge",
+  "settings.forgeConnected": "Conectado — {count} checkpoints",
+  "settings.imageWidth": "Largura (px)",
+  "settings.imageHeight": "Altura (px)",
+  "settings.imageSteps": "Steps",
+  "settings.imageCfg": "CFG",
+  "settings.imageHint":
+    "Múltiplos de 8. SDXL costuma usar ~25 steps e CFG 7; Chroma, ~40 steps e CFG 3; modelos destilados como o Flux 2 Klein, ~4 steps e CFG 1.",
+  "settings.forgeHint": "Forge iniciado com --api e --cors-allow-origins para esta origem.",
   "settings.connected": "Conectado — Ollama {version}",
   "settings.defaultModel": "Modelo padrão",
   "settings.noModels": "Nenhum modelo encontrado",
@@ -124,6 +144,43 @@ export const pt = {
     "Não foi possível alcançar o Ollama. Confira o endereço, se o serviço está no ar e se OLLAMA_ORIGINS permite este navegador.",
   "error.status": "Ollama respondeu {status}",
   "error.empty": "Resposta do Ollama veio sem corpo",
+  "error.forgeUnreachable":
+    "Não foi possível falar com o Forge. Confira o endereço, se ele foi iniciado com --api e se --cors-allow-origins inclui esta origem.",
+  "error.forgeStatus": "Forge respondeu {status}",
+  "error.forgeEmpty": "O Forge não devolveu nenhuma imagem",
+  "error.sceneEmpty": "O modelo não devolveu uma descrição da cena",
+
+  "settings.sectionChat": "Configurações do chat",
+  "settings.sectionImage": "Configurações de geração de imagem",
+  "settings.sectionScene": "Configurações de descrição da cena",
+  "settings.imageComplement": "Prompt complementar",
+  "settings.imageComplementHint":
+    "Acrescentado ao final do prompt de toda imagem enviada ao Forge, inclusive à descrição vinda do Ollama. Serve para estilo e qualidade. Vazio não acrescenta nada.",
+  "settings.imageNegative": "Negative prompt",
+  "settings.imageNegativeHint":
+    "O que o modelo deve evitar. O Forge o ignora com CFG 1; modelos base, como o Chroma, dependem dele. Vazio não envia nada.",
+  "settings.sceneHint":
+    "Vale para o botão de imagem das respostas: o modelo lê a conversa, descreve a cena e a descrição vai para o Forge.",
+  "scene.reset": "Restaurar padrões",
+  "scene.modelLabel": "Modelo da descrição",
+  "scene.modelFromChat": "Usar o modelo do chat",
+  "scene.promptLabel": "Prompt da descrição",
+  "scene.promptHint": "Vazio usa o prompt padrão, mostrado acima em cinza.",
+  "scene.includeChatInstructions": "Enviar o system prompt do chat como contexto",
+  "scene.includeChatInstructionsHint":
+    "Útil quando ele descreve personagens e cenário. Desligue se o modelo começar a encenar em vez de descrever.",
+  "scene.maxChars": "Limite da conversa enviada (caracteres)",
+  "scene.maxCharsHint":
+    "As mensagens mais antigas são descartadas primeiro. Entre {min} e {max}.",
+  "chat.generateScene": "Gerar imagem desta cena",
+  "chat.describingScene": "Descrevendo a cena…",
+  "prompt.scene":
+    "Você descreve cenas para um gerador de imagens. Leia a conversa e descreva a cena atual: quem está presente, aparência, roupas, expressões, pose, ambiente, iluminação e clima. Escreva um único parágrafo em inglês, em linguagem visual e concreta, em terceira pessoa e no presente. Descreva apenas o que dá para ver. Não inclua diálogos, comentários, títulos nem explicações: responda somente com a descrição.",
+  "prompt.sceneContext": "Instruções do chat:",
+  "prompt.sceneConversation": "Conversa:",
+  "prompt.sceneRequest": "Descreva a cena atual desta conversa.",
+  "prompt.sceneRoleUser": "Usuário",
+  "prompt.sceneRoleAssistant": "Assistente",
 } as const;
 
 export type MessageKey = keyof typeof pt;

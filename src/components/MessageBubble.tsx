@@ -1,8 +1,7 @@
 "use client";
 
 import {
-  ChevronDown,
-  ChevronRight,
+  Clapperboard,
   Pencil,
   RotateCcw,
   SendHorizontal,
@@ -14,7 +13,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/lib/db";
 import { useT } from "@/lib/i18n";
+import { isImageAnswer } from "@/lib/messages";
+import { Collapsible } from "./Collapsible";
 import { MessageEditor } from "./MessageEditor";
+import { MessageImages } from "./MessageImages";
 import { MessageStats } from "./MessageStats";
 
 interface MessageBubbleProps {
@@ -24,6 +26,7 @@ interface MessageBubbleProps {
   onResend?: () => void;
   onRevert?: () => void;
   onEdit?: (content: string) => void;
+  onGenerateScene?: () => void;
   onDelete?: () => void;
 }
 
@@ -39,10 +42,10 @@ export function MessageBubble({
   onResend,
   onRevert,
   onEdit,
+  onGenerateScene,
   onDelete,
 }: MessageBubbleProps) {
   const t = useT();
-  const [showThinking, setShowThinking] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const editLabel = message.role === "user" ? t("chat.editQuestion") : t("chat.edit");
@@ -102,28 +105,22 @@ export function MessageBubble({
   }
 
   const showActions =
-    !editing && (onRegenerate || onEdit || onRevert || onDelete || message.stats);
+    !editing &&
+    (onRegenerate || onEdit || onRevert || onGenerateScene || onDelete || message.stats);
 
   return (
     <div className="flex flex-col gap-2">
       {message.thinking && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60">
-          <button
-            onClick={() => setShowThinking((v) => !v)}
-            className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-xs text-zinc-500 transition hover:text-zinc-300"
-          >
-            {showThinking ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            <span>{t("chat.thinking")}</span>
-          </button>
-          {showThinking && (
-            <p className="border-t border-zinc-800 px-3 py-2 text-sm whitespace-pre-wrap text-zinc-400">
-              {message.thinking}
-            </p>
-          )}
-        </div>
+        <Collapsible label={t("chat.thinking")}>{message.thinking}</Collapsible>
       )}
 
-      {editing ? (
+      {message.images && message.images.length > 0 && <MessageImages images={message.images} />}
+
+      {isImageAnswer(message) ? (
+        message.content && (
+          <Collapsible label={t("chat.sceneDescription")}>{message.content}</Collapsible>
+        )
+      ) : editing ? (
         <MessageEditor
           content={message.content}
           label={editLabel}
@@ -162,6 +159,17 @@ export function MessageBubble({
               className={ACTION_CLASS}
             >
               <Undo2 size={ICON_SIZE} />
+            </button>
+          )}
+          {onGenerateScene && (
+            <button
+              type="button"
+              onClick={onGenerateScene}
+              aria-label={t("chat.generateScene")}
+              title={t("chat.generateScene")}
+              className={ACTION_CLASS}
+            >
+              <Clapperboard size={ICON_SIZE} />
             </button>
           )}
           {onDelete && (

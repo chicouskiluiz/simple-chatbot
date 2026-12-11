@@ -19,7 +19,7 @@ import type { OllamaModel } from "@/lib/ollama";
 interface ChatConfigFieldsProps {
   config: ChatConfig;
   models: OllamaModel[];
-  scope: "chat" | "profile";
+  scope: "chat" | "profile" | "scene";
   onChange: (config: ChatConfig) => void;
 }
 
@@ -52,6 +52,15 @@ export function ChatConfigFields({ config, models, scope, onChange }: ChatConfig
   const t = useT();
   const { model, systemPrompt, options } = config;
   const forProfile = scope === "profile";
+  const forScene = scope === "scene";
+  const modelLabel: MessageKey = forScene
+    ? "scene.modelLabel"
+    : forProfile
+      ? "profile.modelLabel"
+      : "chat.modelLabel";
+  const promptPlaceholder = forScene
+    ? t("prompt.scene")
+    : t(forProfile ? "profile.systemPromptPlaceholder" : "chat.systemPromptPlaceholder");
 
   const setOptions = (changes: Partial<ChatOptions>) =>
     onChange({ ...config, options: { ...options, ...changes } });
@@ -68,15 +77,16 @@ export function ChatConfigFields({ config, models, scope, onChange }: ChatConfig
   return (
     <>
       <div>
-        <label className="mb-1.5 block text-sm text-zinc-400">
-          {t(forProfile ? "profile.modelLabel" : "chat.modelLabel")}
-        </label>
+        <label className="mb-1.5 block text-sm text-zinc-400">{t(modelLabel)}</label>
         <select
           value={model}
           onChange={(e) => onChange({ ...config, model: e.target.value })}
           className={FIELD_CLASS}
         >
-          {modelOptions.length === 0 && <option value="">{t("chat.noModel")}</option>}
+          {forScene && <option value="">{t("scene.modelFromChat")}</option>}
+          {!forScene && modelOptions.length === 0 && (
+            <option value="">{t("chat.noModel")}</option>
+          )}
           {modelOptions.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -86,16 +96,17 @@ export function ChatConfigFields({ config, models, scope, onChange }: ChatConfig
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm text-zinc-400">{t("chat.systemPrompt")}</label>
+        <label className="mb-1.5 block text-sm text-zinc-400">
+          {t(forScene ? "scene.promptLabel" : "chat.systemPrompt")}
+        </label>
         <textarea
           value={systemPrompt}
           onChange={(e) => onChange({ ...config, systemPrompt: e.target.value })}
-          rows={5}
-          placeholder={t(
-            forProfile ? "profile.systemPromptPlaceholder" : "chat.systemPromptPlaceholder",
-          )}
+          rows={forScene ? 8 : 5}
+          placeholder={promptPlaceholder}
           className={`${FIELD_CLASS} resize-y`}
         />
+        {forScene && <p className="mt-1 text-xs text-zinc-500">{t("scene.promptHint")}</p>}
       </div>
 
       {(Object.keys(SLIDERS) as SliderKey[]).map((key) => (
