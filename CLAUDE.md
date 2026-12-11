@@ -83,6 +83,22 @@ Neither the type check nor the build runs in CI. On a clean copy `tsc` reports
 `Cannot find name 'LayoutProps'`, a type Next generates into an ignored folder, so a type-check job
 would first need that generation step.
 
+## README
+
+`README.md` is what a person reads to run and use the project, and it goes stale silently: the
+whole of image generation shipped without a line about it, and a sentence saying messages carry no
+buttons outlived the buttons. So **review it in the same change** whenever you:
+
+- add, remove or reshape a feature, a setting or a screen;
+- change a command, a requirement, a port, a default or an environment variable the user must set;
+- move, rename or delete a file or folder the README names (the project layout, the paths in the
+  language and test sections), which every refactor can do;
+- change where data is stored or what leaves the machine.
+
+Fix or delete the text that became wrong instead of adding a new paragraph beside it, and keep it
+written for a user: the reasons behind a decision belong here, in this file, not in the README. A
+change that touches none of the above needs no README edit, but say that you checked.
+
 ## Comments
 
 Do not write comments. Name things well and let the code read on its own; if a comment would only
@@ -149,7 +165,7 @@ folder (`ollama/client.ts`, not `ollama/ollama.ts`).
   component state and is only written to Dexie once the stream ends (including on abort, so a
   stopped answer is kept).
 - `src/lib/chat/chatOptions.ts` — the per-chat generation parameters, their ranges and their clamping.
-  Pure and testable; `ollama.ts` owns the wire format and converts to the snake_case names the API
+  Pure and testable; `ollama/client.ts` owns the wire format and converts to the snake_case names the API
   expects. `Chat.options` is optional, so chats created before the feature fall back to
   `DEFAULT_CHAT_OPTIONS` through `withOptions` — the same pattern as `Message.stats`. Adding it did
   **not** need a Dexie version bump, because only indexes live in the schema string and `options` is
@@ -338,7 +354,7 @@ real server to confirm it comes back as `eval_count: 5`.
 
 Ollama does not generate images, so a second server does: Stable Diffusion WebUI **Forge**, reached
 from the browser like Ollama is. `src/lib/forge/client.ts` is the only code that talks to it and mirrors
-`ollama.ts`: `ForgeError` carries a `code` (never user-facing text), and `useDescribeError` maps it.
+`ollama/client.ts`: `ForgeError` carries a `code` (never user-facing text), and `useDescribeError` maps it.
 `settings.forgeUrl` defaults to `http://127.0.0.1:7860`. Forge must start with
 `--api --cors-allow-origins=<this app's origin>`, the same two-gate story as `OLLAMA_ORIGINS`.
 
@@ -400,14 +416,14 @@ bump; messages written before them have neither.
   and a cap that cuts the model off while it is still thinking leaves an empty description.
   Measured with Qwen3.5 9B, the same scene took 25 s with high reasoning against 3 s without. A
   different `numCtx` than the chat's makes Ollama reload the model, which costs time.
-- `settings.ts` normalizes nested groups (`imageParams`, `scene`) field by field on read, so a
+- `settings/appSettings.ts` normalizes nested groups (`imageParams`, `scene`) field by field on read, so a
   field added later is filled from the defaults instead of the whole saved group being replaced.
 - Verified against the real Ollama with a mock Forge that asks `/api/ps` at the moment it is
   called: the model is loaded before the click and `[]` when Forge is reached, for both the scene
   button and the composer button.
 - The settings dialog is grouped into three sections under one title: chat (language, Ollama
   address, default model, default system prompt), image generation (Forge address, unload toggle,
-  size, steps, cfg, negative prompt) and scene description. A new setting goes into the section
+  size, steps, cfg, complementary prompt, negative prompt) and scene description. A new setting goes into the section
   whose feature it belongs to, not at the end of the form.
 - `imageParams.complementaryPrompt` (empty by default) is appended to the prompt of **every** image
   sent to Forge, the scene description and a prompt typed in the composer alike, by `withComplement`
