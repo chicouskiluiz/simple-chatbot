@@ -64,6 +64,25 @@ occasion to offer, suggest or ask about it. Leave the work uncommitted and say w
 
 Read-only inspection (`status`, `diff`, `log`, `show`) is fine whenever it helps answer something.
 
+## CI
+
+Three workflows live in `.github/workflows/`:
+
+- `lint.yml` runs `npm run lint` and `tests.yml` runs `npm test`, both on every pull request and on
+  pushes to `main`. They take the Node version from `.nvmrc`, install with `npm ci` and cache npm.
+  Each was checked on a clean copy of the project (no `node_modules`, `.next` or `out`).
+- `delete-merged-branch.yml` deletes a pull request's head branch once it is merged. It skips a PR
+  from a fork, whose branch is not ours to delete, and the default branch. A branch that is already
+  gone or protected only produces a warning.
+
+The branch name reaches the delete step through an environment variable, never interpolated into
+the script: a branch is named by whoever opens the PR, so `${{ ... }}` inside `run:` would be a
+script injection.
+
+Neither the type check nor the build runs in CI. On a clean copy `tsc` reports
+`Cannot find name 'LayoutProps'`, a type Next generates into an ignored folder, so a type-check job
+would first need that generation step.
+
 ## Comments
 
 Do not write comments. Name things well and let the code read on its own; if a comment would only
