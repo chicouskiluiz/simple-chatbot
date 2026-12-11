@@ -126,6 +126,15 @@ export async function listModels(baseUrl: string, signal?: AbortSignal): Promise
   return data.models ?? [];
 }
 
+export async function unloadModel(baseUrl: string, model: string, signal?: AbortSignal) {
+  await request(joinUrl(baseUrl, "/api/generate"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, keep_alive: 0 }),
+    signal,
+  });
+}
+
 const contextWindows = new Map<string, number>();
 
 export async function getContextWindow(
