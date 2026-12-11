@@ -8,11 +8,14 @@ machine's own IndexedDB.
 - History saved automatically, survives a page reload
 - **Per-chat settings**: system prompt, model, and the generation parameters (`temperature`,
   `top_k`, `top_p`, `min_p`, `num_ctx`, `num_predict`) plus the `think` level, all stored on the chat
+- **[Profiles](#profiles)**: save a model, system prompt and parameters under a name, start new chats
+  from it, and export or import them as JSON files
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
 - Per-answer performance stats behind an ⓘ tooltip: tokens/s, timings, and how much of the
   model's context window the conversation is using
-- Regenerate the last answer, or roll the chat back to an earlier answer (every action lives on the
-  answers; your own messages carry no buttons)
+- **Message actions**: regenerate the last answer, edit any message, delete any answer, roll the
+  chat back to an earlier answer, or resend a question that went unanswered (after a stopped or
+  failed generation, for instance)
 - **Continue**: with the input empty, the send button becomes Continue, which asks the model for
   another answer without you typing anything
 - **Image generation** through a [Forge](#image-generation-with-forge) server: an image button next
@@ -70,7 +73,33 @@ IndexedDB deletions, the preference store, translation interpolation, the Forge 
 (field names are pinned, since a misspelled one is silently ignored) and the settings that get
 filled in from defaults. UI components are deliberately not tested.
 
-The tests live in `src/__tests__/lib/`, a tree that mirrors `src/lib/`.
+The tests live in `src/__tests__/lib/`, a tree that mirrors `src/lib/`. To check the code style:
+
+```bash
+npm run lint
+```
+
+GitHub Actions run the linter and the tests on every pull request and on `main`, and delete a pull
+request's branch once it is merged (`.github/workflows/`).
+
+## Project layout
+
+```
+src/
+├─ app/          the page and its layout (Next.js app router)
+├─ components/   the UI: chat view, composer, message bubble, dialogs, image viewer
+├─ lib/          everything that is not markup, one folder per subject
+│  ├─ ollama/    client for the Ollama API
+│  ├─ forge/     client for the Forge API
+│  ├─ db/        IndexedDB schema and mutations (Dexie)
+│  ├─ chat/      generation options and the rules about messages
+│  ├─ profiles/  profile shape, export and import
+│  ├─ settings/  global settings and the scene description settings
+│  ├─ i18n/      translations (locales/), the locale hook and error messages
+│  ├─ storage/   the localStorage store behind settings and locale
+│  └─ ui/        pure helpers behind components: scroll, stats, zoom
+└─ __tests__/lib/   the tests, mirroring src/lib/
+```
 
 ## Using it from another machine on the network
 
@@ -106,11 +135,28 @@ OLLAMA_HOST=0.0.0.0
 OLLAMA_ORIGINS=http://localhost:3000
 ```
 
-When a request fails with "Não foi possível alcançar o Ollama", it is almost always one of those
-two variables — or the service being down.
+When a request fails with "Could not reach Ollama" ("Não foi possível alcançar o Ollama" in
+Portuguese), it is almost always one of those two variables — or the service being down.
 
 > Serve the page over `http://` or `file://`. A page on `https://` cannot call an Ollama on
 > `http://` (the browser's mixed-content block).
+
+## Profiles
+
+A profile is a model, a system prompt and the generation parameters saved together under a name, so
+you do not redo the chat settings by hand for every new conversation.
+
+- Create one from the profile manager in the sidebar, or tune a conversation and press **Save as
+  profile** in its settings.
+- The new-chat dialog lists your profiles next to **Default** (the default model and system prompt
+  from the settings). Choosing one **copies** its values into the new chat: the chat is not linked to
+  the profile, so editing a profile later never changes chats that already exist.
+- A profile that names a model the server no longer lists gets a warning, and you can still create
+  the chat.
+- **Export** writes one profile to a JSON file and **Import** reads several files at once. That is
+  the way to keep your profiles if the browser data is lost, which also happens when the machine's IP
+  changes: the page's origin changes with it, and IndexedDB is per origin. An out-of-range number in
+  a file is clamped; a file of the wrong shape is rejected and reported by name.
 
 ## Image generation with Forge
 
@@ -193,8 +239,8 @@ image then reloads them from disk, which can take about a minute with a 9B model
 Everything stays local, apart from what is sent to the servers you configured: the messages go to
 Ollama, and the image prompts go to Forge.
 
-- Chats, messages and generated images: IndexedDB (`simple-chatbot`). Images are stored as binary
-  blobs, so a long image chat grows the database.
+- Chats, messages, profiles and generated images: IndexedDB (`simple-chatbot`). Images are stored as
+  binary blobs, so a long image chat grows the database.
 - Settings, including the Forge address and the image parameters: `localStorage`
   (`simple-chatbot:settings`)
 
