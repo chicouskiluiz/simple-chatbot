@@ -142,6 +142,15 @@ describe("createChat", () => {
     expect(chat.model).toBe("qwen");
   });
 
+  it("remembers the profile it was created from, and has none by default", async () => {
+    const withProfile = await createChat("m", "p", undefined, "profile-1");
+    const without = await createChat("m", "p");
+
+    expect(withProfile.profileId).toBe("profile-1");
+    expect((await db.chats.get(withProfile.id))?.profileId).toBe("profile-1");
+    expect(without.profileId).toBeUndefined();
+  });
+
   it("gives each chat its own id", async () => {
     const a = await createChat("m", "p");
     const b = await createChat("m", "p");

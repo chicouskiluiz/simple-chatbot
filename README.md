@@ -153,8 +153,11 @@ you do not redo the chat settings by hand for every new conversation.
 - Create one from the profile manager in the sidebar, or tune a conversation and press **Save as
   profile** in its settings.
 - The new-chat dialog lists your profiles next to **Default** (the default model and system prompt
-  from the settings). Choosing one **copies** its values into the new chat: the chat is not linked to
-  the profile, so editing a profile later never changes chats that already exist.
+  from the settings). Choosing one **copies** its values into the new chat, so editing a profile later
+  never changes chats that already exist.
+- The sidebar groups chats by the profile they were created from, most recent first, each group
+  collapsed until you expand it. Chats created with **Default**, older chats and chats whose profile
+  was deleted sit under **No profile**.
 - A profile that names a model the server no longer lists gets a warning, and you can still create
   the chat.
 - **Export** writes one profile to a JSON file and **Import** reads several files at once. That is

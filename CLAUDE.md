@@ -60,6 +60,8 @@ What is covered, and why it is worth covering:
   saved before ComfyUI existed, and the field-by-field normalization of nested groups.
 - `ui/progress.test.ts` — the percentage and ETA math (`src/lib/ui/progress.ts`), pure so it needs no
   clock: the baseline rule, the guards for a step that does not advance, and 100% only at the end.
+- `chat/groups.test.ts` — `groupChatsByProfile`: order inside and between groups, "no profile" last,
+  and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
   complementary prompt and batch size.
 
@@ -242,8 +244,15 @@ app and redoing the chat settings by hand for every new conversation.
 Applying a profile **copies** its values into the new chat; the chat is not linked to it. Editing a
 profile later therefore leaves existing chats untouched, which is the only behaviour compatible with
 `systemPrompt`/`model`/`options` living on the chat row, and with chat settings staying editable
-per conversation. There is deliberately no "which profile is this chat from" field: it would be a
-claim the chat cannot keep true once the user edits either side.
+per conversation.
+
+`Chat.profileId` records which profile the chat was created from, and it exists **only to group the
+sidebar**: it is not a claim that the chat still matches the profile, which the user can break by
+editing either side. It is optional and not indexed (no Dexie bump); chats written before it, and
+chats created with "Padrão", have none. `groupChatsByProfile` (`chat/groups.ts`) treats an id that
+no longer resolves to a profile as no profile, so `deleteProfile` leaves the chats alone. Groups
+come out ordered by their most recent chat, "Sem perfil" last, and start collapsed; the open set is
+plain component state, not persisted.
 
 `ChatConfig` in `src/lib/profiles/profileConfig.ts` is the shared shape, and `ChatConfigFields` the shared form —
 chat settings and the profile editor render the same fields, so a new generation parameter is added

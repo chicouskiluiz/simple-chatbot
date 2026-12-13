@@ -62,7 +62,7 @@ export default function Home() {
 
   const createChatFromProfile = (profile: Profile) => {
     const { model, systemPrompt, options } = configFromProfile(profile);
-    return createChat(model, systemPrompt, options);
+    return createChat(model, systemPrompt, options, profile.id);
   };
 
   const modelCount = connection.models.length;
