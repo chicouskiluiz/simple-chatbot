@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { DEFAULT_IMAGE_PARAMS, normalizeImageParams, type ImageParams } from "../forge/client";
+import {
+  DEFAULT_IMAGE_SETTINGS,
+  normalizeImageSettings,
+  type ImageSettings,
+  type LegacyImageSettings,
+  type StoredImageSettings,
+} from "./imageSettings";
 import {
   DEFAULT_SCENE_SETTINGS,
   normalizeSceneSettings,
@@ -11,9 +17,7 @@ import { createStore } from "../storage/store";
 
 export interface Settings {
   baseUrl: string;
-  forgeUrl: string;
-  unloadForgeAfterImage: boolean;
-  imageParams: ImageParams;
+  image: ImageSettings;
   scene: SceneSettings;
   defaultModel: string;
   defaultSystemPrompt: string;
@@ -21,20 +25,21 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   baseUrl: "http://192.168.1.4:11434",
-  forgeUrl: "http://127.0.0.1:7860",
-  unloadForgeAfterImage: false,
-  imageParams: DEFAULT_IMAGE_PARAMS,
+  image: DEFAULT_IMAGE_SETTINGS,
   scene: DEFAULT_SCENE_SETTINGS,
   defaultModel: "",
   defaultSystemPrompt: "",
 };
 
-export function normalizeSettings(stored: Partial<Settings>): Settings {
+type StoredSettings = Partial<Omit<Settings, "image">> &
+  LegacyImageSettings & { image?: StoredImageSettings };
+
+export function normalizeSettings(stored: StoredSettings): Settings {
+  const { forgeUrl, unloadForgeAfterImage, imageParams, image, ...rest } = stored;
   return {
     ...DEFAULT_SETTINGS,
-    ...stored,
-    unloadForgeAfterImage: stored.unloadForgeAfterImage === true,
-    imageParams: normalizeImageParams({ ...DEFAULT_IMAGE_PARAMS, ...stored.imageParams }),
+    ...rest,
+    image: normalizeImageSettings(image, { forgeUrl, unloadForgeAfterImage, imageParams }),
     scene: normalizeSceneSettings(stored.scene),
   };
 }
