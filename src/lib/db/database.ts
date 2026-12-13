@@ -11,6 +11,7 @@ export interface Chat {
   systemPrompt: string;
   model: string;
   options?: ChatOptions;
+  profileId?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -58,6 +59,7 @@ export async function createChat(
   model: string,
   systemPrompt: string,
   options: ChatOptions = DEFAULT_CHAT_OPTIONS,
+  profileId?: string,
 ): Promise<Chat> {
   const now = Date.now();
   const chat: Chat = {
@@ -66,6 +68,7 @@ export async function createChat(
     systemPrompt,
     model,
     options,
+    profileId,
     createdAt: now,
     updatedAt: now,
   };

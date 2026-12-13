@@ -5,6 +5,9 @@ export const pt = {
   "sidebar.delete": "Excluir",
   "sidebar.deleteConfirm": 'Excluir "{title}"?',
   "sidebar.offline": "Ollama offline",
+  "sidebar.noProfile": "Sem perfil",
+  "sidebar.expand": "Expandir",
+  "sidebar.collapse": "Recolher",
 
   "chat.untitled": "Novo chat",
   "chat.emptyTitle": "Chat vazio. Mande a primeira mensagem.",

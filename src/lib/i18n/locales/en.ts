@@ -7,6 +7,9 @@ export const en: Messages = {
   "sidebar.delete": "Delete",
   "sidebar.deleteConfirm": 'Delete "{title}"?',
   "sidebar.offline": "Ollama offline",
+  "sidebar.noProfile": "No profile",
+  "sidebar.expand": "Expand",
+  "sidebar.collapse": "Collapse",
 
   "chat.untitled": "New chat",
   "chat.emptyTitle": "Empty chat. Send the first message.",
