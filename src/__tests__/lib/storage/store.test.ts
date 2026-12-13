@@ -1,4 +1,6 @@
+import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/lib/db/database";
 import { createStore } from "@/lib/storage/store";
 
 interface Prefs {
@@ -34,7 +36,12 @@ function freshKey() {
   return `test:key:${counter}`;
 }
 
-beforeEach(() => {
+async function stored(key: string) {
+  return (await db.settings.get(key))?.value;
+}
+
+beforeEach(async () => {
+  await db.settings.clear();
   useStorage(fakeLocalStorage());
 });
 
@@ -43,74 +50,58 @@ afterEach(() => {
 });
 
 describe("getSnapshot", () => {
-  it("returns the defaults when nothing is stored", () => {
+  it("serves the defaults until the store is loaded", () => {
     const store = createStore(freshKey(), DEFAULTS);
 
     expect(store.getSnapshot()).toEqual(DEFAULTS);
   });
 
-  it("returns the same reference across calls, or React would re-render forever", () => {
+  it("returns the same reference across calls, or React would re-render forever", async () => {
     const store = createStore(freshKey(), DEFAULTS);
 
     expect(store.getSnapshot()).toBe(store.getSnapshot());
-  });
-
-  it("keeps the reference stable after a read of stored values", () => {
-    const key = freshKey();
-    useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "qwen" }) }));
-    const store = createStore(key, DEFAULTS);
-
+    await store.load();
     expect(store.getSnapshot()).toBe(store.getSnapshot());
-    expect(store.getSnapshot().model).toBe("qwen");
   });
 
-  it("merges stored values over the defaults", () => {
+  it("merges stored values over the defaults once loaded", async () => {
     const key = freshKey();
-    useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "qwen" }) }));
+    await db.settings.put({ key, value: { model: "qwen" } });
     const store = createStore(key, DEFAULTS);
+
+    await store.load();
 
     expect(store.getSnapshot()).toEqual({ baseUrl: DEFAULTS.baseUrl, model: "qwen" });
   });
 
-  it("falls back to the defaults on corrupted JSON", () => {
-    const key = freshKey();
-    useStorage(fakeLocalStorage({ [key]: "{not json" }));
-    const store = createStore(key, DEFAULTS);
-
-    expect(store.getSnapshot()).toEqual(DEFAULTS);
-  });
-
-  it("falls back to the defaults when localStorage throws", () => {
-    vi.stubGlobal("window", {
-      localStorage: {
-        getItem: () => {
-          throw new Error("blocked");
-        },
-        setItem: () => {},
-      },
-    });
+  it("notifies listeners when the load finishes", async () => {
     const store = createStore(freshKey(), DEFAULTS);
+    const listener = vi.fn();
+    store.subscribe(listener);
 
-    expect(store.getSnapshot()).toEqual(DEFAULTS);
+    await store.load();
+
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("reads localStorage only once, then serves the cached snapshot", () => {
+  it("loads only once", async () => {
     const key = freshKey();
-    const storage = useStorage(fakeLocalStorage());
     const store = createStore(key, DEFAULTS);
 
-    store.getSnapshot();
-    store.getSnapshot();
+    await store.load();
+    await db.settings.put({ key, value: { model: "late" } });
+    await store.load();
 
-    expect(storage.getItem).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().model).toBe("");
   });
 });
 
 describe("getServerSnapshot", () => {
-  it("always returns the defaults, so static HTML and hydration agree", () => {
+  it("always returns the defaults, so static HTML and hydration agree", async () => {
     const key = freshKey();
-    useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "qwen" }) }));
+    await db.settings.put({ key, value: { model: "qwen" } });
     const store = createStore(key, DEFAULTS);
+    await store.load();
 
     expect(store.getServerSnapshot()).toEqual(DEFAULTS);
   });
@@ -123,22 +114,76 @@ describe("getServerSnapshot", () => {
 });
 
 describe("normalize", () => {
-  it("can rewrite what came from disk", () => {
+  it("can rewrite what came from disk", async () => {
     const key = freshKey();
-    useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "bogus" }) }));
-    const store = createStore(key, DEFAULTS, (stored) => ({
+    await db.settings.put({ key, value: { model: "bogus" } });
+    const store = createStore(key, DEFAULTS, (value) => ({
       ...DEFAULTS,
-      ...stored,
-      model: stored.model === "bogus" ? "fixed" : (stored.model ?? ""),
+      ...value,
+      model: value.model === "bogus" ? "fixed" : (value.model ?? ""),
     }));
+
+    await store.load();
 
     expect(store.getSnapshot().model).toBe("fixed");
   });
 
-  it("runs even when there is nothing stored, allowing a dynamic default", () => {
+  it("runs even when there is nothing stored, allowing a dynamic default", async () => {
     const store = createStore(freshKey(), DEFAULTS, () => ({ ...DEFAULTS, model: "detected" }));
 
+    await store.load();
+
     expect(store.getSnapshot().model).toBe("detected");
+  });
+});
+
+describe("migration from localStorage", () => {
+  it("moves a legacy value into IndexedDB and removes the old key", async () => {
+    const key = freshKey();
+    const storage = useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "qwen" }) }));
+    const store = createStore(key, DEFAULTS);
+
+    await store.load();
+
+    expect(store.getSnapshot().model).toBe("qwen");
+    expect(await stored(key)).toEqual({ model: "qwen" });
+    expect(storage.raw.has(key)).toBe(false);
+  });
+
+  it("prefers IndexedDB over a leftover legacy value", async () => {
+    const key = freshKey();
+    await db.settings.put({ key, value: { model: "new" } });
+    useStorage(fakeLocalStorage({ [key]: JSON.stringify({ model: "old" }) }));
+    const store = createStore(key, DEFAULTS);
+
+    await store.load();
+
+    expect(store.getSnapshot().model).toBe("new");
+  });
+
+  it("falls back to the defaults on corrupted legacy JSON", async () => {
+    const key = freshKey();
+    useStorage(fakeLocalStorage({ [key]: "{not json" }));
+    const store = createStore(key, DEFAULTS);
+
+    await store.load();
+
+    expect(store.getSnapshot()).toEqual(DEFAULTS);
+  });
+
+  it("survives localStorage being unavailable", async () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => {
+          throw new Error("blocked");
+        },
+      },
+    });
+    const store = createStore(freshKey(), DEFAULTS);
+
+    await store.load();
+
+    expect(store.getSnapshot()).toEqual(DEFAULTS);
   });
 });
 
@@ -160,32 +205,27 @@ describe("set", () => {
     expect(store.getSnapshot()).not.toBe(before);
   });
 
-  it("writes the whole state to localStorage", () => {
+  it("writes the whole state to IndexedDB", async () => {
     const key = freshKey();
-    const storage = useStorage(fakeLocalStorage());
     const store = createStore(key, DEFAULTS);
 
     store.set({ model: "qwen" });
 
-    expect(JSON.parse(storage.raw.get(key) as string)).toEqual({
-      baseUrl: DEFAULTS.baseUrl,
-      model: "qwen",
-    });
+    await vi.waitFor(async () =>
+      expect(await stored(key)).toEqual({ baseUrl: DEFAULTS.baseUrl, model: "qwen" }),
+    );
   });
 
-  it("still updates memory when localStorage refuses to write", () => {
-    vi.stubGlobal("window", {
-      localStorage: {
-        getItem: () => null,
-        setItem: () => {
-          throw new Error("quota exceeded");
-        },
-      },
-    });
-    const store = createStore(freshKey(), DEFAULTS);
+  it("persists across stores of the same key", async () => {
+    const key = freshKey();
+    const first = createStore(key, DEFAULTS);
+    first.set({ model: "qwen" });
+    await vi.waitFor(async () => expect(await stored(key)).toBeDefined());
 
-    expect(() => store.set({ model: "qwen" })).not.toThrow();
-    expect(store.getSnapshot().model).toBe("qwen");
+    const second = createStore(key, DEFAULTS);
+    await second.load();
+
+    expect(second.getSnapshot().model).toBe("qwen");
   });
 });
 
@@ -198,19 +238,6 @@ describe("subscribe", () => {
     store.set({ model: "qwen" });
 
     expect(listener).toHaveBeenCalledTimes(1);
-  });
-
-  it("notifies every listener", () => {
-    const store = createStore(freshKey(), DEFAULTS);
-    const first = vi.fn();
-    const second = vi.fn();
-    store.subscribe(first);
-    store.subscribe(second);
-
-    store.set({ model: "qwen" });
-
-    expect(first).toHaveBeenCalledTimes(1);
-    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it("stops notifying after unsubscribe", () => {

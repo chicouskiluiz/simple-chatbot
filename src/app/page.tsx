@@ -13,13 +13,14 @@ import { useLocale, useT } from "@/lib/i18n/translate";
 import { configFromProfile } from "@/lib/profiles/profileConfig";
 import { listModels, type OllamaModel } from "@/lib/ollama/client";
 import { useSettings } from "@/lib/settings/appSettings";
+import { useStoresReady } from "@/lib/storage/useStoresReady";
 
 interface Connection {
   models: OllamaModel[];
   error: string | null;
 }
 
-export default function Home() {
+function App() {
   const t = useT();
   const { locale } = useLocale();
   const describeError = useDescribeError();
@@ -137,4 +138,9 @@ export default function Home() {
       )}
     </div>
   );
+}
+
+export default function Home() {
+  const ready = useStoresReady();
+  return ready ? <App /> : null;
 }

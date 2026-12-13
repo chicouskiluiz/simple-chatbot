@@ -38,10 +38,16 @@ export interface Message {
   createdAt: number;
 }
 
+export interface StoredSetting {
+  key: string;
+  value: unknown;
+}
+
 const db = new Dexie("simple-chatbot") as Dexie & {
   chats: EntityTable<Chat, "id">;
   messages: EntityTable<Message, "id">;
   profiles: EntityTable<Profile, "id">;
+  settings: EntityTable<StoredSetting, "key">;
 };
 
 db.version(1).stores({
@@ -51,6 +57,10 @@ db.version(1).stores({
 
 db.version(2).stores({
   profiles: "id, updatedAt",
+});
+
+db.version(3).stores({
+  settings: "key",
 });
 
 export { db };
