@@ -88,9 +88,7 @@ export default function Home() {
           key={activeChat.id}
           chat={activeChat}
           baseUrl={settings.baseUrl}
-          forgeUrl={settings.forgeUrl}
-          unloadForgeAfterImage={settings.unloadForgeAfterImage}
-          imageParams={settings.imageParams}
+          image={settings.image}
           scene={settings.scene}
           models={connection.models}
         />

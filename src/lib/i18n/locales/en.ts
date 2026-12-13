@@ -151,13 +151,38 @@ export const en: Messages = {
   "error.forgeStatus": "Forge responded {status}",
   "error.forgeEmpty": "Forge returned no image",
   "error.sceneEmpty": "The model returned no scene description",
+  "error.comfyUnreachable":
+    "Could not reach ComfyUI. Check the address, whether it is running, and whether it was started with --enable-cors-header for this origin.",
+  "error.comfyStatus": "ComfyUI responded {status}",
+  "error.comfyRejected": "ComfyUI rejected the workflow: {message}",
+  "error.comfyFailed": "Generation failed in ComfyUI: {message}",
+  "error.comfyEmpty": "ComfyUI returned no image",
+  "chat.generatingImageProgress": "Generating image… {percent}%",
+  "chat.generatingImageEta": "Generating image… {percent}% · ~{eta} left",
+  "settings.imageBackend": "Image generator",
+  "settings.imageBatch": "Images per generation",
+  "settings.imageBatchHint":
+    "From {min} to {max}. Several images at once use more VRAM; in ComfyUI the batch is computed together, so large sizes can run out of memory.",
+  "settings.comfyUrl": "ComfyUI address",
+  "settings.comfyHint":
+    "ComfyUI must have been started with --enable-cors-header for this page's origin. The workflow is fixed (Chroma1-HD in GGUF) and needs the ComfyUI-GGUF node.",
+  "settings.comfySampling":
+    "Steps, CFG, sampler and scheduler are fixed in the workflow: 30 steps, CFG 4, euler, beta scheduler with alpha and beta 0.4.",
+  "settings.comfyUnload": "Unload ComfyUI after each image",
+  "settings.comfyUnloadHint":
+    "Frees VRAM and RAM right after generating, but the next image reloads the models.",
+  "settings.comfyNegativeHint":
+    "Comes filled with the Chroma workflow's negative prompt. Empty sends nothing.",
+  "settings.comfyConnected": "Connected — ComfyUI {version}",
+  "settings.comfyMissingNodes": "ComfyUI is missing nodes: {nodes}",
+  "settings.comfyMissingFiles": "Model files missing: {files}",
 
   "settings.sectionChat": "Chat settings",
   "settings.sectionImage": "Image generation settings",
   "settings.sectionScene": "Scene description settings",
   "settings.imageComplement": "Complementary prompt",
   "settings.imageComplementHint":
-    "Appended to the end of the prompt of every image sent to Forge, including the description coming from Ollama. Meant for style and quality. Empty adds nothing.",
+    "Appended to the end of the prompt of every image sent to the generator, including the description coming from Ollama. Applies to both Forge and ComfyUI. Meant for style and quality. Empty adds nothing.",
   "settings.imageNegative": "Negative prompt",
   "settings.imageNegativeHint":
     "What the model should avoid. Forge ignores it at CFG 1; base models such as Chroma depend on it. Empty sends nothing.",

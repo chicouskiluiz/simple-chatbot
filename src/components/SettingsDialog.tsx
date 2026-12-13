@@ -4,8 +4,14 @@ import { useEffect, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { LOCALES, useLocale, useT, type Locale } from "@/lib/i18n/translate";
-import { IMAGE_PARAM_LIMITS, listCheckpoints, normalizeImageParams } from "@/lib/forge/client";
+import { inspect } from "@/lib/comfyui/client";
+import { IMAGE_PARAM_LIMITS, listCheckpoints } from "@/lib/forge/client";
 import { getVersion, type OllamaModel } from "@/lib/ollama/client";
+import {
+  IMAGE_BATCH_LIMITS,
+  normalizeImageSettings,
+  type ImageBackendId,
+} from "@/lib/settings/imageSettings";
 import {
   DEFAULT_SCENE_SETTINGS,
   TRANSCRIPT_CHARS_LIMITS,
@@ -32,6 +38,91 @@ const SECTION_TITLE_CLASS = "text-base font-semibold text-zinc-100";
 
 type TestState = { state: "idle" | "testing" | "ok" | "fail"; msg: string };
 
+interface AddressRowProps {
+  value: string;
+  placeholder: string;
+  test: TestState;
+  onChange: (value: string) => void;
+  onTest: () => void;
+}
+
+function AddressRow({ value, placeholder, test, onChange, onTest }: AddressRowProps) {
+  const t = useT();
+
+  return (
+    <>
+      <div className="flex gap-2">
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={`flex-1 ${FIELD_CLASS}`}
+        />
+        <button onClick={onTest} disabled={test.state === "testing"} className={TEST_BUTTON_CLASS}>
+          {test.state === "testing" ? "..." : t("settings.test")}
+        </button>
+      </div>
+      {(test.state === "ok" || test.state === "fail") && (
+        <p className={`mt-1.5 text-xs ${test.state === "ok" ? "text-emerald-400" : "text-red-400"}`}>
+          {test.msg}
+        </p>
+      )}
+    </>
+  );
+}
+
+interface CheckboxFieldProps {
+  checked: boolean;
+  label: string;
+  hint: string;
+  onChange: (checked: boolean) => void;
+}
+
+function CheckboxField({ checked, label, hint, onChange }: CheckboxFieldProps) {
+  return (
+    <label className="flex items-start gap-2 text-sm text-zinc-300">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 accent-zinc-300"
+      />
+      <span>
+        {label}
+        <span className="mt-0.5 block text-xs text-zinc-500">{hint}</span>
+      </span>
+    </label>
+  );
+}
+
+type NumberFieldSpec = readonly [
+  label: "settings.imageWidth" | "settings.imageHeight" | "settings.imageSteps" | "settings.imageCfg",
+  value: string,
+  setValue: (value: string) => void,
+  step: number,
+];
+
+function NumberGrid({ fields }: { fields: NumberFieldSpec[] }) {
+  const t = useT();
+
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {fields.map(([label, value, setValue, step]) => (
+        <label key={label} className="block text-xs text-zinc-400">
+          {t(label)}
+          <input
+            type="number"
+            step={step}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            className={`mt-1 tabular-nums ${FIELD_CLASS}`}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDialogProps) {
   const t = useT();
   const describeError = useDescribeError();
@@ -43,15 +134,26 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
   const [defaultSystemPrompt, setDefaultSystemPrompt] = useState(settings.defaultSystemPrompt);
   const [test, setTest] = useState<TestState>({ state: "idle", msg: "" });
 
-  const [forgeUrl, setForgeUrl] = useState(settings.forgeUrl);
+  const { image } = settings;
+  const [backend, setBackend] = useState<ImageBackendId>(image.backend);
+  const [batchSize, setBatchSize] = useState(String(image.batchSize));
+  const [imageComplement, setImageComplement] = useState(image.complementaryPrompt);
+
+  const [forgeUrl, setForgeUrl] = useState(image.forge.url);
   const [forgeTest, setForgeTest] = useState<TestState>({ state: "idle", msg: "" });
-  const [unloadForge, setUnloadForge] = useState(settings.unloadForgeAfterImage);
-  const [imageWidth, setImageWidth] = useState(String(settings.imageParams.width));
-  const [imageHeight, setImageHeight] = useState(String(settings.imageParams.height));
-  const [imageSteps, setImageSteps] = useState(String(settings.imageParams.steps));
-  const [imageCfg, setImageCfg] = useState(String(settings.imageParams.cfgScale));
-  const [imageComplement, setImageComplement] = useState(settings.imageParams.complementaryPrompt);
-  const [imageNegative, setImageNegative] = useState(settings.imageParams.negativePrompt);
+  const [unloadForge, setUnloadForge] = useState(image.forge.unloadAfterImage);
+  const [forgeWidth, setForgeWidth] = useState(String(image.forge.params.width));
+  const [forgeHeight, setForgeHeight] = useState(String(image.forge.params.height));
+  const [forgeSteps, setForgeSteps] = useState(String(image.forge.params.steps));
+  const [forgeCfg, setForgeCfg] = useState(String(image.forge.params.cfgScale));
+  const [forgeNegative, setForgeNegative] = useState(image.forge.params.negativePrompt);
+
+  const [comfyUrl, setComfyUrl] = useState(image.comfyui.url);
+  const [comfyTest, setComfyTest] = useState<TestState>({ state: "idle", msg: "" });
+  const [unloadComfy, setUnloadComfy] = useState(image.comfyui.unloadAfterImage);
+  const [comfyWidth, setComfyWidth] = useState(String(image.comfyui.width));
+  const [comfyHeight, setComfyHeight] = useState(String(image.comfyui.height));
+  const [comfyNegative, setComfyNegative] = useState(image.comfyui.negativePrompt);
 
   const [scene, setScene] = useState<SceneSettings>(settings.scene);
 
@@ -86,21 +188,57 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
     }
   };
 
+  const testComfy = async () => {
+    setComfyTest({ state: "testing", msg: "" });
+    try {
+      const result = await inspect(comfyUrl.trim());
+      const connected = t("settings.comfyConnected", { version: result.version });
+      const problems = [];
+      if (result.missingNodes.length > 0) {
+        problems.push(t("settings.comfyMissingNodes", { nodes: result.missingNodes.join(", ") }));
+      }
+      if (result.missingFiles.length > 0) {
+        const files = result.missingFiles.map((f) => f.name).join(", ");
+        problems.push(t("settings.comfyMissingFiles", { files }));
+      }
+      setComfyTest(
+        problems.length > 0
+          ? { state: "fail", msg: [connected, ...problems].join(" · ") }
+          : { state: "ok", msg: connected },
+      );
+    } catch (error) {
+      setComfyTest({ state: "fail", msg: describeError(error) });
+    }
+  };
+
   const handleSave = () => {
     setLocale(draftLocale);
     onSave({
       baseUrl: baseUrl.trim(),
       defaultModel,
       defaultSystemPrompt,
-      forgeUrl: forgeUrl.trim(),
-      unloadForgeAfterImage: unloadForge,
-      imageParams: normalizeImageParams({
-        width: Number(imageWidth),
-        height: Number(imageHeight),
-        steps: Number(imageSteps),
-        cfgScale: Number(imageCfg),
+      image: normalizeImageSettings({
+        backend,
         complementaryPrompt: imageComplement,
-        negativePrompt: imageNegative,
+        batchSize: Number(batchSize),
+        forge: {
+          url: forgeUrl.trim(),
+          unloadAfterImage: unloadForge,
+          params: {
+            width: Number(forgeWidth),
+            height: Number(forgeHeight),
+            steps: Number(forgeSteps),
+            cfgScale: Number(forgeCfg),
+            negativePrompt: forgeNegative,
+          },
+        },
+        comfyui: {
+          url: comfyUrl.trim(),
+          unloadAfterImage: unloadComfy,
+          width: Number(comfyWidth),
+          height: Number(comfyHeight),
+          negativePrompt: comfyNegative,
+        },
       }),
       scene: normalizeSceneSettings(scene),
     });
@@ -206,72 +344,107 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
             <h2 className={SECTION_TITLE_CLASS}>{t("settings.sectionImage")}</h2>
 
             <div>
-              <label className="mb-1.5 block text-sm text-zinc-400">{t("settings.forgeUrl")}</label>
-              <div className="flex gap-2">
-                <input
-                  value={forgeUrl}
-                  onChange={(e) => setForgeUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:7860"
-                  className={`flex-1 ${FIELD_CLASS}`}
-                />
-                <button
-                  onClick={testForge}
-                  disabled={forgeTest.state === "testing"}
-                  className={TEST_BUTTON_CLASS}
-                >
-                  {forgeTest.state === "testing" ? "..." : t("settings.test")}
-                </button>
-              </div>
-              {(forgeTest.state === "ok" || forgeTest.state === "fail") && (
-                <p
-                  className={`mt-1.5 text-xs ${
-                    forgeTest.state === "ok" ? "text-emerald-400" : "text-red-400"
-                  }`}
-                >
-                  {forgeTest.msg}
-                </p>
-              )}
-              <p className="mt-1.5 text-xs text-zinc-500">{t("settings.forgeHint")}</p>
+              <label className="mb-1.5 block text-sm text-zinc-400">
+                {t("settings.imageBackend")}
+              </label>
+              <select
+                value={backend}
+                onChange={(e) => setBackend(e.target.value as ImageBackendId)}
+                className={FIELD_CLASS}
+              >
+                <option value="forge">Forge</option>
+                <option value="comfyui">ComfyUI</option>
+              </select>
             </div>
 
-            <label className="flex items-start gap-2 text-sm text-zinc-300">
-              <input
-                type="checkbox"
-                checked={unloadForge}
-                onChange={(e) => setUnloadForge(e.target.checked)}
-                className="mt-0.5 accent-zinc-300"
-              />
-              <span>
-                {t("settings.forgeUnload")}
-                <span className="mt-0.5 block text-xs text-zinc-500">
-                  {t("settings.forgeUnloadHint")}
-                </span>
-              </span>
-            </label>
+            {backend === "forge" ? (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-sm text-zinc-400">
+                    {t("settings.forgeUrl")}
+                  </label>
+                  <AddressRow
+                    value={forgeUrl}
+                    placeholder="http://127.0.0.1:7860"
+                    test={forgeTest}
+                    onChange={setForgeUrl}
+                    onTest={testForge}
+                  />
+                  <p className="mt-1.5 text-xs text-zinc-500">{t("settings.forgeHint")}</p>
+                </div>
+
+                <CheckboxField
+                  checked={unloadForge}
+                  onChange={setUnloadForge}
+                  label={t("settings.forgeUnload")}
+                  hint={t("settings.forgeUnloadHint")}
+                />
+
+                <div>
+                  <NumberGrid
+                    fields={[
+                      ["settings.imageWidth", forgeWidth, setForgeWidth, IMAGE_PARAM_LIMITS.size.multiple],
+                      ["settings.imageHeight", forgeHeight, setForgeHeight, IMAGE_PARAM_LIMITS.size.multiple],
+                      ["settings.imageSteps", forgeSteps, setForgeSteps, 1],
+                      ["settings.imageCfg", forgeCfg, setForgeCfg, 0.1],
+                    ]}
+                  />
+                  <p className="mt-1.5 text-xs text-zinc-500">{t("settings.imageHint")}</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-sm text-zinc-400">
+                    {t("settings.comfyUrl")}
+                  </label>
+                  <AddressRow
+                    value={comfyUrl}
+                    placeholder="http://127.0.0.1:8188"
+                    test={comfyTest}
+                    onChange={setComfyUrl}
+                    onTest={testComfy}
+                  />
+                  <p className="mt-1.5 text-xs text-zinc-500">{t("settings.comfyHint")}</p>
+                </div>
+
+                <CheckboxField
+                  checked={unloadComfy}
+                  onChange={setUnloadComfy}
+                  label={t("settings.comfyUnload")}
+                  hint={t("settings.comfyUnloadHint")}
+                />
+
+                <div>
+                  <NumberGrid
+                    fields={[
+                      ["settings.imageWidth", comfyWidth, setComfyWidth, IMAGE_PARAM_LIMITS.size.multiple],
+                      ["settings.imageHeight", comfyHeight, setComfyHeight, IMAGE_PARAM_LIMITS.size.multiple],
+                    ]}
+                  />
+                  <p className="mt-1.5 text-xs text-zinc-500">{t("settings.comfySampling")}</p>
+                </div>
+              </>
+            )}
 
             <div>
-              <div className="grid grid-cols-2 gap-3">
-                {(
-                  [
-                    ["settings.imageWidth", imageWidth, setImageWidth, IMAGE_PARAM_LIMITS.size.multiple],
-                    ["settings.imageHeight", imageHeight, setImageHeight, IMAGE_PARAM_LIMITS.size.multiple],
-                    ["settings.imageSteps", imageSteps, setImageSteps, 1],
-                    ["settings.imageCfg", imageCfg, setImageCfg, 0.1],
-                  ] as const
-                ).map(([label, value, setValue, step]) => (
-                  <label key={label} className="block text-xs text-zinc-400">
-                    {t(label)}
-                    <input
-                      type="number"
-                      step={step}
-                      value={value}
-                      onChange={(e) => setValue(e.target.value)}
-                      className={`mt-1 tabular-nums ${FIELD_CLASS}`}
-                    />
-                  </label>
-                ))}
-              </div>
-              <p className="mt-1.5 text-xs text-zinc-500">{t("settings.imageHint")}</p>
+              <label className="mb-1.5 block text-sm text-zinc-400">
+                {t("settings.imageBatch")}
+              </label>
+              <input
+                type="number"
+                min={IMAGE_BATCH_LIMITS.min}
+                max={IMAGE_BATCH_LIMITS.max}
+                value={batchSize}
+                onChange={(e) => setBatchSize(e.target.value)}
+                className={`${FIELD_CLASS} tabular-nums`}
+              />
+              <p className="mt-1.5 text-xs text-zinc-500">
+                {t("settings.imageBatchHint", {
+                  min: IMAGE_BATCH_LIMITS.min,
+                  max: IMAGE_BATCH_LIMITS.max,
+                })}
+              </p>
             </div>
 
             <div>
@@ -292,12 +465,18 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                 {t("settings.imageNegative")}
               </label>
               <textarea
-                value={imageNegative}
-                onChange={(e) => setImageNegative(e.target.value)}
+                value={backend === "forge" ? forgeNegative : comfyNegative}
+                onChange={(e) =>
+                  backend === "forge"
+                    ? setForgeNegative(e.target.value)
+                    : setComfyNegative(e.target.value)
+                }
                 rows={4}
                 className={`${FIELD_CLASS} resize-y`}
               />
-              <p className="mt-1.5 text-xs text-zinc-500">{t("settings.imageNegativeHint")}</p>
+              <p className="mt-1.5 text-xs text-zinc-500">
+                {t(backend === "forge" ? "settings.imageNegativeHint" : "settings.comfyNegativeHint")}
+              </p>
             </div>
           </section>
 
