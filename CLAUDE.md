@@ -50,6 +50,18 @@ What is covered, and why it is worth covering:
 - `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
   the component precisely so it could be tested): token accounting, division-by-zero guards, and
   locale-dependent formatting.
+- `comfyui/client.test.ts` — `generateImages` against a fake `fetch` and a `FakeWebSocket`
+  (`comfyui/fakeSocket.ts`): events arriving before the answer to `POST /prompt`, progress, errors,
+  abort, and the fall back to polling when the socket never opens or drops. The socket is the part
+  that fails silently, so it is the part worth pinning.
+- `comfyui/workflow.test.ts` — the fixed graph: every link points at a node that exists, and the few
+  inputs that change per image land where the server reads them.
+- `settings/imageSettings.test.ts` and `settings/appSettings.test.ts` — the migration of the keys
+  saved before ComfyUI existed, and the field-by-field normalization of nested groups.
+- `ui/progress.test.ts` — the percentage and ETA math (`src/lib/ui/progress.ts`), pure so it needs no
+  clock: the baseline rule, the guards for a step that does not advance, and 100% only at the end.
+- `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
+  complementary prompt and batch size.
 
 `deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
@@ -127,12 +139,14 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 |---|---|
 | `ollama/` | `client.ts`, the only code that talks to Ollama |
 | `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
+| `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history), and `workflow.ts`, the fixed Chroma graph |
+| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement` |
 | `db/` | `database.ts`, the Dexie schema and every mutation |
 | `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
-| `settings/` | `appSettings.ts` (the global settings store) and `sceneSettings.ts` |
+| `settings/` | `appSettings.ts` (the global settings store), `imageSettings.ts` and `sceneSettings.ts` |
 | `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
-| `storage/` | `store.ts`, the `localStorage` + `useSyncExternalStore` factory |
+| `storage/` | `store.ts`, the `localStorage` + `useSyncExternalStore` factory, and `uuid.ts` (`newId`) |
 | `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
 
 A new file goes in the folder of its subject. Inside `src/lib/` modules import each other with
@@ -352,16 +366,22 @@ real server to confirm it comes back as `eval_count: 5`.
 
 ### Image generation
 
-Ollama does not generate images, so a second server does: Stable Diffusion WebUI **Forge**, reached
-from the browser like Ollama is. `src/lib/forge/client.ts` is the only code that talks to it and mirrors
-`ollama/client.ts`: `ForgeError` carries a `code` (never user-facing text), and `useDescribeError` maps it.
-`settings.forgeUrl` defaults to `http://127.0.0.1:7860`. Forge must start with
-`--api --cors-allow-origins=<this app's origin>`, the same two-gate story as `OLLAMA_ORIGINS`.
+Ollama does not generate images, so another server does, and there are two to choose from: Stable
+Diffusion WebUI **Forge** and **ComfyUI**, both reached from the browser like Ollama is. Each has
+its own client (`forge/client.ts`, `comfyui/client.ts`) that mirrors `ollama/client.ts`: the error
+class (`ForgeError`, `ComfyError`) carries a `code` and never user-facing text, and
+`useDescribeError` maps it. The UI does not know which one is in use: `createImageBackend`
+(`image/backend.ts`) turns `settings.image` into an `ImageBackend` with `generate`, `unload` and
+`unloadAfterImage`, and `ChatView.render` only calls that. A new generator means a new client, a new
+branch in the factory and a new block in `ImageSettings`, nothing else in the chat.
 
-The image button in the composer sends the typed text to `txt2img` instead of the chat model. It
-stores two messages: the user's prompt with `imagePrompt: true`, and an assistant message with
-`content: ""` and `images: Blob[]`. Both fields are optional and not indexed, so no Dexie version
-bump; messages written before them have neither.
+Forge must start with `--api --cors-allow-origins=<this app's origin>`, the same two-gate story as
+`OLLAMA_ORIGINS`; its address defaults to `http://127.0.0.1:7860`.
+
+The image button in the composer sends the typed text to the generator instead of the chat model.
+It stores two messages: the user's prompt with `imagePrompt: true`, and an assistant message with
+`content: ""` and `images: Blob[]`, one blob per image of the batch. Both fields are optional and
+not indexed, so no Dexie version bump; messages written before them have neither.
 
 - Images are stored as `Blob`, not base64, to keep IndexedDB small. `MessageImages` turns them into
   data URLs asynchronously (`FileReader`) rather than object URLs: an object URL created in render
@@ -377,13 +397,14 @@ bump; messages written before them have neither.
 - A scene image's description (its `content`) is hidden behind a `Collapsible`, the same
   closed-by-default block the reasoning uses, so what was sent to Forge is one click away without
   crowding the picture. `Collapsible` owns its open state; the bubble no longer does.
-- `settings.unloadForgeAfterImage` (off by default) calls Forge's `unload-checkpoint` after an image
-  is stored, which frees the VRAM and the RAM the models were offloaded to. Forge has no such
-  setting of its own. It is a trade: the next image reloads everything from disk (about a minute on
-  the dev machine), so it is off unless the RAM is needed. It runs only after a successful image,
-  not on failure or abort, because unloading while a job may still be running is not something to
-  do blindly, and it is best-effort like the Ollama unload. Verified against a mock Forge that logs
-  request order: `txt2img` then `unload-checkpoint` when on, `txt2img` alone when off.
+- `unloadAfterImage` (one per generator, off by default) calls Forge's `unload-checkpoint`, or
+  ComfyUI's `/free`, after an image is stored, which frees the VRAM and the RAM the models were
+  offloaded to. Neither has such a setting of its own. It is a trade: the next image reloads
+  everything (about a minute with Forge on the dev machine), so it is off unless the memory is
+  needed. It runs only after a successful image, not on failure or abort, because unloading while a
+  job may still be running is not something to do blindly, and it is best-effort like the Ollama
+  unload. Verified against a mock Forge that logs request order: `txt2img` then `unload-checkpoint`
+  when on, `txt2img` alone when off.
 - `textHistory` removes image answers from the payload sent to Ollama. The prompt that asked for
   the image stays, so the model still sees that it was asked.
 - `imagePrompt` is what routes regenerate and resend. Regenerating an image answer re-calls Forge
@@ -393,12 +414,12 @@ bump; messages written before them have neither.
   scene image stores the description there, so it shows under the picture and regenerate redraws
   from it without asking the chat model again. For a plain image prompt `content` stays empty and
   the prompt is the `imagePrompt` message above it.
-- Ollama and Forge share the GPU, so the chat model is unloaded before every Forge call:
+- Ollama and the image generator share the GPU, so the chat model is unloaded before every image:
   `unloadModel` posts `keep_alive: 0` to `/api/generate`, which is the supported way (a short
   timeout is not needed). It is best-effort and failures are swallowed, since the image should still
   be attempted. The next chat message pays the reload.
 - The scene button asks a model to describe the current scene, then unloads it in a `finally` (so a
-  failed or stopped description still frees the GPU) and passes the text to Forge. The conversation
+  failed or stopped description still frees the GPU) and passes the text to the generator. The conversation
   goes in as a single user message (`sceneTranscript`, newest turns kept within a character budget)
   rather than as chat history, otherwise the model continues the story instead of describing it.
   Only `delta.content` is used; the reasoning is discarded.
@@ -406,7 +427,7 @@ bump; messages written before them have neither.
   own section of the settings dialog so the best combination can be found by trial: model, prompt,
   the full `ChatOptions` set (including reasoning effort), whether the chat's system prompt is sent
   as context, and the transcript character budget. It is global, not per chat, for the same reason
-  as `imageParams`. Empty `model` means the chat's model and empty `systemPrompt` means the
+  as the image settings. Empty `model` means the chat's model and empty `systemPrompt` means the
   translated `prompt.scene`, the same convention as `defaultSystemPrompt`; "Restore defaults"
   resets the section. The fields are `ChatConfigFields` with `scope="scene"`, so a new generation
   parameter still gets added once. Both models (the scene one and the chat's) are unloaded before
@@ -416,38 +437,101 @@ bump; messages written before them have neither.
   and a cap that cuts the model off while it is still thinking leaves an empty description.
   Measured with Qwen3.5 9B, the same scene took 25 s with high reasoning against 3 s without. A
   different `numCtx` than the chat's makes Ollama reload the model, which costs time.
-- `settings/appSettings.ts` normalizes nested groups (`imageParams`, `scene`) field by field on read, so a
-  field added later is filled from the defaults instead of the whole saved group being replaced.
+- `settings/appSettings.ts` normalizes nested groups (`image`, `scene`) field by field on read, so a
+  field added later is filled from the defaults instead of the whole saved group being replaced. It
+  also **migrates** the keys saved before ComfyUI existed (`forgeUrl`, `unloadForgeAfterImage`,
+  `imageParams`, with its `complementaryPrompt`) into `image.forge` and `image.complementaryPrompt`,
+  through `normalizeImageSettings`; the old keys disappear from `localStorage` on the next save.
+  `image.*` wins over a legacy key when both exist.
 - Verified against the real Ollama with a mock Forge that asks `/api/ps` at the moment it is
   called: the model is loaded before the click and `[]` when Forge is reached, for both the scene
   button and the composer button.
 - The settings dialog is grouped into three sections under one title: chat (language, Ollama
-  address, default model, default system prompt), image generation (Forge address, unload toggle,
-  size, steps, cfg, complementary prompt, negative prompt) and scene description. A new setting goes into the section
-  whose feature it belongs to, not at the end of the form.
-- `imageParams.complementaryPrompt` (empty by default) is appended to the prompt of **every** image
-  sent to Forge, the scene description and a prompt typed in the composer alike, by `withComplement`
-  inside `generateImage`, which is why it sits with the image settings and not with the scene ones.
-  It is joined with a comma, or with a space when the prompt already ends in punctuation (a scene
-  description ends in a full stop). It is never stored on the message: a scene image keeps only the
-  description in `content`, so regenerate applies whatever complement is current. Verified end to end
-  against the real Ollama and a mock Forge: the prompt Forge received ended with the complement for
-  both paths.
-- `imageParams.negativePrompt` is sent as `negative_prompt` on every `txt2img`. Base models such as
-  Chroma depend on it: the same prompt, steps and cfg came out sharp with it and blurry without it.
-  Forge ignores it at cfg 1, so distilled models are unaffected. An **empty** string is kept and
-  sent as empty, because clearing the field is how to turn it off; only a missing or non-string
-  value falls back to the default, which is what gives settings saved before the field existed the
-  default. Verified against a mock Forge that logs the request body.
-- Size, steps and cfg live in `settings.imageParams` (global, not per chat), edited in the settings
-  dialog and clamped by `normalizeImageParams`: out-of-range numbers are clamped and sizes snap to
-  a multiple of 8, never rejected. They are global because the checkpoint is too: it is whichever
-  one Forge has loaded, chosen in Forge, so the right values follow the model, not the chat.
-  `DEFAULT_IMAGE_PARAMS` (1024x1024, 25 steps, cfg 7) suits SDXL; Flux.2 Klein wants about 4 steps
-  and cfg 1, and cfg 7 on it is wrong. 1024x1024 is also too large for SD 1.5.
+  address, default model, default system prompt), image generation (the generator, then its address,
+  unload toggle, size and, for Forge, steps and cfg; then the batch size, the complementary prompt
+  and the negative prompt) and scene description. A new setting goes into the section whose
+  feature it belongs to, not at the end of the form. The image section shows the block of the
+  generator that is selected, and what is shared (batch size, complement) sits in the same place
+  for both.
+- `settings.image.complementaryPrompt` (empty by default) is **shared**: `createImageBackend` appends
+  it with `withComplement` to the prompt of every image, typed or described, whichever generator is
+  chosen, which is why it is applied there and not inside a client. It is joined with a comma, or
+  with a space when the prompt already ends in punctuation (a scene description ends in a full
+  stop). It is never stored on the message: a scene image keeps only the description in `content`,
+  so regenerate applies whatever complement is current.
+- The **negative prompt** is per generator, because the right text differs: Forge's default is a
+  generic one, ComfyUI's is the negative of the validated Chroma workflow, kept word for word
+  (including its "extra limps"). Base models such as Chroma depend on it: the same prompt, steps and
+  cfg came out sharp with it and blurry without it. Forge ignores it at cfg 1, so distilled models
+  are unaffected. An **empty** string is kept and sent as empty, because clearing the field is how
+  to turn it off; only a missing or non-string value falls back to the default.
+- Forge's width, height, steps and cfg live in `settings.image.forge.params` (global, not per chat),
+  clamped by `normalizeImageParams`: out-of-range numbers are clamped and sizes snap to a multiple
+  of 8, never rejected. They are global because the checkpoint is too: it is whichever one Forge has
+  loaded, chosen in Forge, so the right values follow the model, not the chat. `DEFAULT_IMAGE_PARAMS`
+  (1024x1024, 25 steps, cfg 7) suits SDXL; Flux.2 Klein wants about 4 steps and cfg 1, and cfg 7 on
+  it is wrong. 1024x1024 is also too large for SD 1.5.
+- **Batch size** (`settings.image.batchSize`, 1 to 8) is shared and returns that many images in one
+  message. Forge sends it as `batch_size` and keeps at most that many images of the answer, because
+  some servers append a grid. ComfyUI puts it in the latent (`EmptySD3LatentImage.batch_size`), so
+  the whole batch is computed together and a large size with a large batch can run out of VRAM; that
+  is the reason for the hint under the field.
 - Verified in the browser against a mock Forge (generate, spinner, render, regenerate hits Forge and
-  not `/api/chat`). **Not verified against a real Forge**: the request body follows the documented
-  `/sdapi/v1/txt2img` fields, and `forge/client.test.ts` pins them.
+  not `/api/chat`). **Not verified against a real Forge from the app**: the request body follows the
+  documented `/sdapi/v1/txt2img` fields, and `forge/client.test.ts` pins them.
+
+#### ComfyUI
+
+- The workflow is **fixed in code** (`comfyui/workflow.ts`, `buildWorkflow`), not imported: the
+  graph is the Chroma1-HD GGUF workflow validated by hand in the ComfyUI editor, with the same node
+  ids (753 for the model loader, 748/749 for the prompts, 718 for the seed, and so on), so it can be
+  compared with the editor. Steps, cfg, sampler, scheduler and the model file names are constants
+  there, on purpose, because they belong to the model. The ids are strings, and links are
+  `[nodeId, outputIndex]`. Importing a workflow was considered and left out; the editor saves the
+  **UI format** (`nodes` and `links`), while `POST /prompt` takes the **API format**
+  (`id → { class_type, inputs }`), so an importer would have to convert or ask for an export.
+- Per image only the prompt, the negative prompt, the seed, the size and the batch size change. The
+  seed is drawn by `randomSeed` (53 bits, so it is a safe integer) for every generation, because the
+  editor's "randomize" is a browser-side behaviour that the server never performs.
+- The output node is `PreviewImage`, not `SaveImage`: the result lands in ComfyUI's temp folder and
+  not in `output`, which would otherwise fill up with images the app already keeps. Checked: after
+  several generations `output` held only an image generated by hand, and `temp` held the app's.
+- CORS: without `--enable-cors-header` the server answers **403** to a cross-site request (its
+  `origin_only_middleware`, read in `server.py`), and with it, it answers the origin it was given.
+  The flag takes **one** origin, so `http://localhost:3000` works and `http://127.0.0.1:3000` does
+  not. The user's `run_nvidia_gpu.bat` already carries it.
+- **WebSocket, with the history as the source of truth.** The client opens `/ws?clientId=…` first
+  and queues the prompt with the same `client_id`, so the server sends this job's events to it. The
+  events are buffered as they arrive, because they can come before the answer to `POST /prompt` is
+  read. `progress` (`{ value, max, prompt_id, node }`, one per sampler step) feeds the percentage and
+  the ETA, which `createProgressTracker` in `ui/progress.ts` computes: the baseline is the first
+  event and not the start of the job, so the model loading time never inflates the estimate, and
+  there is no estimate until a second step arrives. The newer `progress_state` event carries the
+  same numbers for every node at once and is not used. `execution_success` (or, on older servers, `executing`
+  with `node: null`) ends the wait, `execution_error` fails with the server's message and
+  `execution_interrupted` counts as an abort. The images are then read from `/history/{id}` and
+  fetched from `/view`; the events never carry them. Binary frames (previews) are ignored. If the
+  socket cannot be opened in 3 s, errors, or drops mid-run, the client polls `/history` every second
+  instead, so the image still arrives, without the counter.
+- **Abort** interrupts the job (`POST /interrupt` with the `prompt_id`) and removes it from the queue
+  (`POST /queue`), because the job may be running or still pending and the client does not know
+  which. Checked against the real server: after stopping at step 4, `/queue` held no running and no
+  pending job.
+- A **rejected workflow** comes back as HTTP 400 with `node_errors`; the client turns it into a
+  `rejected` error whose message names each node and what is wrong, which is how a missing model
+  file or custom node shows up.
+- `inspect` is the pre-flight behind the **Test** button: `/system_stats` for the version, then
+  `/object_info/{class}` for every class of the workflow (an unknown class answers `{}` with status
+  200, not 404) and the option lists of the three loaders, so it names the missing nodes and files
+  before an image is queued.
+- Needs, on the ComfyUI side: the **ComfyUI-GGUF** custom node (stock ComfyUI does not list `.gguf`),
+  the GGUF in `models/unet`, the T5 in `models/text_encoders` and the VAE in `models/vae`.
+- Verified against the real ComfyUI 0.48.0 on the dev machine, from the app: the Test button
+  (connected, nothing missing), a batch of two 512x512 images with the step counter going up to
+  30/30, stopping at step 4, and the unload option, which took the VRAM from about 10.1 GB to about
+  1.5 GB, the idle level. The counter was replaced by the percentage and ETA afterwards, and that
+  version is covered by `ui/progress.test.ts` only, not run against the real server. The scene button
+  was not run through ComfyUI, but it goes through the same `render`.
 
 ### Icons
 
