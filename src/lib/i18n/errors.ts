@@ -2,6 +2,7 @@
 
 import { useCallback } from "react";
 import { useT } from "./translate";
+import { ComfyError } from "../comfyui/client";
 import { ForgeError } from "../forge/client";
 import { OllamaError } from "../ollama/client";
 
@@ -32,6 +33,20 @@ export function useDescribeError() {
             return t("error.forgeEmpty");
           case "server":
             return error.message;
+        }
+      }
+      if (error instanceof ComfyError) {
+        switch (error.code) {
+          case "unreachable":
+            return t("error.comfyUnreachable");
+          case "status":
+            return t("error.comfyStatus", { status: error.status ?? "?" });
+          case "rejected":
+            return t("error.comfyRejected", { message: error.message });
+          case "failed":
+            return t("error.comfyFailed", { message: error.message });
+          case "empty":
+            return t("error.comfyEmpty");
         }
       }
       return error instanceof Error ? error.message : String(error);

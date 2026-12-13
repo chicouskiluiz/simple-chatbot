@@ -2,11 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_IMAGE_PARAMS,
   ForgeError,
-  generateImage,
+  generateImages,
   listCheckpoints,
   normalizeImageParams,
   unloadCheckpoint,
-  withComplement,
 } from "@/lib/forge/client";
 
 const BASE_URL = "http://forge.test:7860/";
@@ -19,20 +18,25 @@ function respondWith(body: unknown, status = 200) {
   return fetchMock;
 }
 
+function bodyOf(fetchMock: ReturnType<typeof respondWith>, call = 0) {
+  const [, init] = fetchMock.mock.calls[call] as unknown as [string, RequestInit];
+  return JSON.parse(init.body as string);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("generateImage", () => {
+describe("generateImages", () => {
   it("posts the Forge field names to txt2img, without a doubled slash", async () => {
     const fetchMock = respondWith({ images: [PNG_BASE64] });
 
-    await generateImage(BASE_URL, "um gato");
+    await generateImages(BASE_URL, "um gato");
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("http://forge.test:7860/sdapi/v1/txt2img");
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({
+    expect(bodyOf(fetchMock)).toEqual({
       prompt: "um gato",
       negative_prompt: DEFAULT_IMAGE_PARAMS.negativePrompt,
       steps: 25,
@@ -43,38 +47,54 @@ describe("generateImage", () => {
     });
   });
 
+  it("asks for the batch size it was given", async () => {
+    const fetchMock = respondWith({ images: [PNG_BASE64, PNG_BASE64, PNG_BASE64] });
+
+    await generateImages(BASE_URL, "x", undefined, DEFAULT_IMAGE_PARAMS, 3);
+
+    expect(bodyOf(fetchMock).batch_size).toBe(3);
+  });
+
+  it("returns one png blob per image, with the same bytes", async () => {
+    respondWith({ images: [PNG_BASE64, PNG_BASE64] });
+
+    const blobs = await generateImages(BASE_URL, "x", undefined, DEFAULT_IMAGE_PARAMS, 2);
+
+    expect(blobs).toHaveLength(2);
+    for (const blob of blobs) {
+      expect(blob.type).toBe("image/png");
+      expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(PNG_BYTES);
+    }
+  });
+
+  it("drops images beyond the batch size, such as a grid some servers append", async () => {
+    respondWith({ images: [PNG_BASE64, PNG_BASE64, PNG_BASE64] });
+
+    expect(await generateImages(BASE_URL, "x", undefined, DEFAULT_IMAGE_PARAMS, 2)).toHaveLength(2);
+  });
+
   it("sends the negative prompt it was given, and an empty one as empty", async () => {
     const fetchMock = respondWith({ images: [PNG_BASE64] });
 
-    await generateImage(BASE_URL, "x", undefined, { ...DEFAULT_IMAGE_PARAMS, negativePrompt: "blurry" });
-    await generateImage(BASE_URL, "x", undefined, { ...DEFAULT_IMAGE_PARAMS, negativePrompt: "" });
+    await generateImages(BASE_URL, "x", undefined, { ...DEFAULT_IMAGE_PARAMS, negativePrompt: "blurry" });
+    await generateImages(BASE_URL, "x", undefined, { ...DEFAULT_IMAGE_PARAMS, negativePrompt: "" });
 
-    const bodies = fetchMock.mock.calls.map((call) => {
-      const [, init] = call as unknown as [string, RequestInit];
-      return JSON.parse(init.body as string).negative_prompt;
-    });
-    expect(bodies).toEqual(["blurry", ""]);
-  });
-
-  it("decodes the base64 image into a png blob with the same bytes", async () => {
-    respondWith({ images: [PNG_BASE64] });
-
-    const blob = await generateImage(BASE_URL, "x");
-
-    expect(blob.type).toBe("image/png");
-    expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(PNG_BYTES);
+    expect([bodyOf(fetchMock, 0).negative_prompt, bodyOf(fetchMock, 1).negative_prompt]).toEqual([
+      "blurry",
+      "",
+    ]);
   });
 
   it("throws empty when the response carries no image", async () => {
     respondWith({ images: [] });
 
-    await expect(generateImage(BASE_URL, "x")).rejects.toMatchObject({ code: "empty" });
+    await expect(generateImages(BASE_URL, "x")).rejects.toMatchObject({ code: "empty" });
   });
 
   it("throws status with the HTTP code on a non-2xx answer", async () => {
     respondWith({ detail: "boom" }, 500);
 
-    await expect(generateImage(BASE_URL, "x")).rejects.toMatchObject({
+    await expect(generateImages(BASE_URL, "x")).rejects.toMatchObject({
       code: "status",
       status: 500,
     });
@@ -88,8 +108,8 @@ describe("generateImage", () => {
       }),
     );
 
-    await expect(generateImage(BASE_URL, "x")).rejects.toBeInstanceOf(ForgeError);
-    await expect(generateImage(BASE_URL, "x")).rejects.toMatchObject({ code: "unreachable" });
+    await expect(generateImages(BASE_URL, "x")).rejects.toBeInstanceOf(ForgeError);
+    await expect(generateImages(BASE_URL, "x")).rejects.toMatchObject({ code: "unreachable" });
   });
 
   it("lets an abort through untouched instead of calling it unreachable", async () => {
@@ -100,41 +120,7 @@ describe("generateImage", () => {
       }),
     );
 
-    await expect(generateImage(BASE_URL, "x")).rejects.toMatchObject({ name: "AbortError" });
-  });
-});
-
-describe("withComplement", () => {
-  it("joins with a comma when the prompt does not end in punctuation", () => {
-    expect(withComplement("um gato", "photorealistic")).toBe("um gato, photorealistic");
-  });
-
-  it("joins with a space when the prompt already ends in punctuation", () => {
-    expect(withComplement("A cat sits.", "photorealistic")).toBe("A cat sits. photorealistic");
-    expect(withComplement("a cat,", "photorealistic")).toBe("a cat, photorealistic");
-  });
-
-  it("returns the prompt untouched, only trimmed, when there is no complement", () => {
-    expect(withComplement("  um gato  ", "")).toBe("um gato");
-    expect(withComplement("um gato", "   \n ")).toBe("um gato");
-  });
-
-  it("returns the complement alone for an empty prompt", () => {
-    expect(withComplement("", "photorealistic")).toBe("photorealistic");
-  });
-});
-
-describe("generateImage complementary prompt", () => {
-  it("sends the prompt followed by the complement as the txt2img prompt", async () => {
-    const fetchMock = respondWith({ images: [PNG_BASE64] });
-
-    await generateImage(BASE_URL, "A cat sits.", undefined, {
-      ...DEFAULT_IMAGE_PARAMS,
-      complementaryPrompt: "photorealistic, 35mm",
-    });
-
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string).prompt).toBe("A cat sits. photorealistic, 35mm");
+    await expect(generateImages(BASE_URL, "x")).rejects.toMatchObject({ name: "AbortError" });
   });
 });
 
@@ -158,16 +144,8 @@ describe("normalizeImageParams", () => {
         width: 768,
         height: 512,
         negativePrompt: "blurry",
-        complementaryPrompt: "photorealistic",
       }),
-    ).toEqual({
-      steps: 4,
-      cfgScale: 1,
-      width: 768,
-      height: 512,
-      negativePrompt: "blurry",
-      complementaryPrompt: "photorealistic",
-    });
+    ).toEqual({ steps: 4, cfgScale: 1, width: 768, height: 512, negativePrompt: "blurry" });
   });
 
   it("clamps out-of-range numbers instead of rejecting them", () => {
@@ -177,16 +155,7 @@ describe("normalizeImageParams", () => {
       width: 64,
       height: 2048,
       negativePrompt: DEFAULT_IMAGE_PARAMS.negativePrompt,
-      complementaryPrompt: DEFAULT_IMAGE_PARAMS.complementaryPrompt,
     });
-  });
-
-  it("keeps the complementary prompt as given and defaults a missing or non-string one to empty", () => {
-    expect(normalizeImageParams({ complementaryPrompt: "masterpiece" }).complementaryPrompt).toBe(
-      "masterpiece",
-    );
-    expect(normalizeImageParams({}).complementaryPrompt).toBe("");
-    expect(normalizeImageParams({ complementaryPrompt: 5 } as never).complementaryPrompt).toBe("");
   });
 
   it("keeps an empty negative prompt, since clearing it is how to turn it off", () => {

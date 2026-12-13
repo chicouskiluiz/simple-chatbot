@@ -18,9 +18,9 @@ machine's own IndexedDB.
   failed generation, for instance)
 - **Continue**: with the input empty, the send button becomes Continue, which asks the model for
   another answer without you typing anything
-- **Image generation** through a [Forge](#image-generation-with-forge) server: an image button next
-  to send turns the typed text into a picture, and every text answer has a button that asks a model
-  to describe the current scene and draws it
+- **[Image generation](#image-generation)** through a Forge or a ComfyUI server: an image button next
+  to send turns the typed text into one or several pictures, and every text answer has a button that
+  asks a model to describe the current scene and draws it
 - Click an image to open it full screen: the mouse wheel zooms, drag moves it
 - English and Brazilian Portuguese, switchable in settings
 
@@ -39,7 +39,7 @@ To add another language, copy `src/lib/i18n/locales/en.ts`, translate the values
 
 - Node 20.9 or newer (tested on 22 and 24) — `nvm use` reads `.nvmrc`
 - An Ollama instance reachable over the network
-- Optional, for image generation: a [Forge](#image-generation-with-forge) server
+- Optional, for image generation: a [Forge](#forge) or a [ComfyUI](#comfyui) server
 
 ## Running
 
@@ -51,7 +51,7 @@ npm run dev
 
 Open <http://localhost:3000>. Everything global lives behind the settings button at the bottom of
 the sidebar, in three sections: **chat** (language, Ollama address, default model, default system
-prompt), **image generation** (Forge address and parameters) and **scene description**. The default
+prompt), **image generation** (the generator, its address and parameters) and **scene description**. The default
 Ollama address is `http://192.168.1.4:11434`.
 
 To produce the static build (the `out/` folder can be served by any file server):
@@ -70,8 +70,10 @@ npm run test:watch
 Vitest, no network and no browser needed. The suite covers the parts that can fail silently: the
 NDJSON stream parser, the `<think>` tag splitter, the context-window lookup and its fallbacks, the
 IndexedDB deletions, the preference store, translation interpolation, the Forge request bodies
-(field names are pinned, since a misspelled one is silently ignored) and the settings that get
-filled in from defaults. UI components are deliberately not tested.
+(field names are pinned, since a misspelled one is silently ignored), the ComfyUI client against a
+fake server and a fake WebSocket (events, progress, errors, cancelling, the fallback to polling), the
+workflow graph, and the settings that get filled in from defaults or migrated from older versions.
+UI components are deliberately not tested.
 
 The tests live in `src/__tests__/lib/`, a tree that mirrors `src/lib/`. To check the code style:
 
@@ -91,10 +93,12 @@ src/
 ├─ lib/          everything that is not markup, one folder per subject
 │  ├─ ollama/    client for the Ollama API
 │  ├─ forge/     client for the Forge API
+│  ├─ comfyui/   client for the ComfyUI API and the fixed Chroma workflow
+│  ├─ image/     the backend interface that hides Forge and ComfyUI from the UI
 │  ├─ db/        IndexedDB schema and mutations (Dexie)
 │  ├─ chat/      generation options and the rules about messages
 │  ├─ profiles/  profile shape, export and import
-│  ├─ settings/  global settings and the scene description settings
+│  ├─ settings/  global, image and scene description settings
 │  ├─ i18n/      translations (locales/), the locale hook and error messages
 │  ├─ storage/   the localStorage store behind settings and locale
 │  └─ ui/        pure helpers behind components: scroll, stats, zoom
@@ -158,20 +162,30 @@ you do not redo the chat settings by hand for every new conversation.
   changes: the page's origin changes with it, and IndexedDB is per origin. An out-of-range number in
   a file is clamped; a file of the wrong shape is rejected and reported by name.
 
-## Image generation with Forge
+## Image generation
 
-Ollama does not generate images, so a second server does. The app talks to a
-[Stable Diffusion WebUI Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge) server
-through its A1111-style API (`/sdapi/v1/txt2img`, `/sdapi/v1/sd-models` and
-`/sdapi/v1/unload-checkpoint`), straight from the browser, like it does with Ollama. It is optional:
-without Forge the chat works as before and only the image buttons fail.
+Ollama does not generate images, so a second server does. The app can use either
+[Forge](#forge) or [ComfyUI](#comfyui), chosen under **Settings → Image generation** (the section is
+called *Configurações de geração de imagem* in Portuguese), and talks to it straight from the
+browser, like it does with Ollama. It is optional: without one of them the chat works as before and
+only the image buttons fail.
 
-It was built and checked against [Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic)
-(the `neo` branch of `sd-webui-forge-classic`), which keeps that API and supports newer models such
-as Chroma1-HD and Flux.2 Klein. The original Forge is no longer updated; it should expose the same
-endpoints, but it was not tried.
+| | Forge | ComfyUI |
+|---|---|---|
+| API used | A1111-style: `/sdapi/v1/txt2img` | `/prompt`, `/ws`, `/history`, `/view` |
+| Model | Whichever checkpoint Forge has loaded, chosen in Forge | A fixed workflow: Chroma1-HD in GGUF |
+| Steps, CFG, sampler | Set in the app | Fixed in the workflow |
+| Progress | None | Percentage and time left, over a WebSocket |
 
-### Starting Forge
+### Forge
+
+The app talks to a [Stable Diffusion WebUI Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge)
+server through its A1111-style API (`/sdapi/v1/txt2img`, `/sdapi/v1/sd-models` and
+`/sdapi/v1/unload-checkpoint`). It was built and checked against
+[Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic) (the `neo` branch of
+`sd-webui-forge-classic`), which keeps that API and supports newer models such as Chroma1-HD and
+Flux.2 Klein. The original Forge is no longer updated; it should expose the same endpoints, but it
+was not tried.
 
 Forge has to be started with the API on and with the page's origin allowed, the same two gates as
 for Ollama. In `webui-user.bat` (Windows) or `webui-user.sh`:
@@ -181,22 +195,55 @@ COMMANDLINE_ARGS=--api --cors-allow-origins=http://localhost:3000
 ```
 
 `--api` exposes the endpoints. `--cors-allow-origins` takes the origin the page is served from; list
-several separated by commas, without spaces. Then open **Settings → Image generation** (the
-section is called *Configurações de geração de imagem* in Portuguese), set the Forge address
-(default `http://127.0.0.1:7860`) and press **Test**, which reports how many checkpoints Forge lists.
+several separated by commas, without spaces. Then set the Forge address (default
+`http://127.0.0.1:7860`) and press **Test**, which reports how many checkpoints Forge lists.
 
 Choosing the model is done in Forge, not in the app: the app generates with whatever checkpoint
 Forge has selected. Models that need a separate text encoder or VAE, such as Chroma1-HD (T5 and the
 Flux VAE), need those selected in Forge too.
 
+### ComfyUI
+
+The app builds a fixed workflow for Chroma1-HD, the same graph you would assemble by hand in the
+editor (GGUF model, T5 text encoder, VAE, `euler` with the beta scheduler), and queues it with
+`POST /prompt`. Nothing is imported: the graph lives in `src/lib/comfyui/workflow.ts`, and only the
+prompt, the negative prompt, the seed, the size and the batch size change from one image to the next.
+
+What ComfyUI needs:
+
+1. **CORS for this page's origin.** Start it with `--enable-cors-header http://localhost:3000`, for
+   instance in the line that launches it in `run_nvidia_gpu.bat`. Without that flag ComfyUI answers
+   403 to requests that come from another origin.
+2. **The [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node**, because the model is a
+   `.gguf` file, which stock ComfyUI does not load.
+3. **Three files, with exactly these names:** `Chroma1-HD-Q6_K.gguf` in `models/unet`,
+   `t5xxl_fp8_e4m3fn.safetensors` in `models/text_encoders` and `ae.safetensors` in `models/vae`. To
+   use other files, change `CHROMA_FILES` in `src/lib/comfyui/workflow.ts`.
+
+Set the ComfyUI address (default `http://127.0.0.1:8188`) and press **Test**. Besides the version, it
+checks that every node of the workflow exists and that the three files are listed, and names whatever
+is missing, which is the quickest way to find a missing custom node or a misnamed file.
+
+The values that are fixed come from the workflow that was validated by hand: 30 steps, CFG 4,
+`euler`, the beta scheduler with alpha and beta 0.4 and flow shift 1. A new random seed is drawn for
+every generation. The result goes to a `PreviewImage` node, so ComfyUI writes it to its temp folder
+and not to `output`; the app keeps its own copy.
+
+While an image is being generated the label shows the percentage and an estimate of the time left
+(`Generating image… 40% · ~18 s left`). The estimate comes from the pace of the steps so far, so it
+only appears after the second step and covers the sampling, not the few seconds ComfyUI then spends
+decoding the image. Stopping the generation also interrupts the job on the server. If the WebSocket
+cannot be opened, the app falls back to polling the history, and the generation still works, only
+without the percentage.
+
 ### Using it
 
-- **Image button** (next to send): the typed text goes to Forge as the prompt, instead of to the chat
-  model.
+- **Image button** (next to send): the typed text goes to the chosen generator as the prompt, instead
+  of to the chat model. **Images per generation** sets how many come back at once, in one message.
 - **Scene button** (clapperboard icon, on a text answer): a model reads the conversation up to that
-  answer and writes a description of the current scene in English, and that description goes to Forge.
-  It is kept under a collapsed **Scene description** block below the picture, and *regenerate*
-  redraws from it without asking the model again.
+  answer and writes a description of the current scene in English, and that description goes to the
+  generator. It is kept under a collapsed **Scene description** block below the picture, and
+  *regenerate* redraws from it without asking the model again.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
   it, double-click resets and Esc closes. The download button appears on hover.
 
@@ -206,13 +253,16 @@ Under *Image generation*:
 
 | Setting | What it does |
 |---|---|
-| Forge address | Where `txt2img` is sent. |
-| Unload Forge after each image | Off by default. Frees the VRAM and RAM Forge holds, at the cost of reloading the models on the next image. |
-| Width, height, steps, CFG | Sent with every image. They follow the model, not the chat, because the model is the one Forge has loaded. |
-| Complementary prompt | Appended to the end of **every** prompt sent to Forge, typed or described. Meant for style and quality. Empty adds nothing. |
-| Negative prompt | What the model should avoid. Forge ignores it at CFG 1. Clearing the field sends nothing. |
+| Image generator | Forge or ComfyUI. The fields below follow the choice. |
+| Address | Where the generator is. Each one keeps its own address. |
+| Unload after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
+| Width, height | Sent with every image. Each generator keeps its own size. |
+| Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |
+| Images per generation | From 1 to 8, for both generators. Several at once need more VRAM, and ComfyUI computes the batch together, so a large size with a large batch can run out of memory. |
+| Complementary prompt | Appended to the end of **every** prompt sent to either generator, typed or described. Meant for style and quality. Empty adds nothing. |
+| Negative prompt | What the model should avoid. Each generator keeps its own: Forge's default is a generic one, ComfyUI's is the negative of the Chroma workflow. Forge ignores it at CFG 1. Clearing the field sends nothing. |
 
-Reasonable starting points, to be tuned:
+For Forge, reasonable starting points, to be tuned:
 
 | Model | Steps | CFG | Negative prompt |
 |---|---|---|---|
@@ -229,19 +279,21 @@ slower description. *Restore defaults* resets the section.
 
 ### Memory
 
-Ollama and Forge usually share one GPU. Before every Forge call the app unloads the Ollama models
-(`keep_alive: 0`), so the next chat message pays the reload. Forge keeps its own models loaded after
-an image; turn on *Unload Forge after each image* if you need that memory back, knowing the next
-image then reloads them from disk, which can take about a minute with a 9B model.
+Ollama and the image generator usually share one GPU. Before every image the app unloads the Ollama
+models (`keep_alive: 0`), so the next chat message pays the reload. The generator keeps its own
+models loaded after an image; turn on *Unload after each image* if you need that memory back,
+knowing the next image then reloads them, which can take about a minute with a 9B model. On the
+development machine, ComfyUI held about 10 GB of VRAM after an image and went back to about 1.5 GB,
+the idle level, with the option on.
 
 ## Where the data lives
 
 Everything stays local, apart from what is sent to the servers you configured: the messages go to
-Ollama, and the image prompts go to Forge.
+Ollama, and the image prompts go to Forge or ComfyUI, whichever you chose.
 
 - Chats, messages, profiles and generated images: IndexedDB (`simple-chatbot`). Images are stored as
   binary blobs, so a long image chat grows the database.
-- Settings, including the Forge address and the image parameters: `localStorage`
+- Settings, including the generator addresses and the image parameters: `localStorage`
   (`simple-chatbot:settings`)
 
 Clearing the site data wipes the history.

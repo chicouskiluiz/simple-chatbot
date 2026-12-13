@@ -8,7 +8,7 @@ import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { useT } from "@/lib/i18n/translate";
-import { generateImage, unloadCheckpoint, type ImageParams } from "@/lib/forge/client";
+import { createImageBackend } from "@/lib/image/backend";
 import {
   countAfter,
   isImageAnswer,
@@ -19,7 +19,9 @@ import {
   textHistory,
 } from "@/lib/chat/messages";
 import { withOptions } from "@/lib/chat/chatOptions";
+import type { ImageSettings } from "@/lib/settings/imageSettings";
 import type { SceneSettings } from "@/lib/settings/sceneSettings";
+import { createProgressTracker, formatEta, type ProgressReport } from "@/lib/ui/progress";
 import { nextPinned } from "@/lib/ui/scroll";
 import {
   addMessage,
@@ -43,9 +45,7 @@ import {
 interface ChatViewProps {
   chat: Chat;
   baseUrl: string;
-  forgeUrl: string;
-  unloadForgeAfterImage: boolean;
-  imageParams: ImageParams;
+  image: ImageSettings;
   scene: SceneSettings;
   models: OllamaModel[];
 }
@@ -60,9 +60,7 @@ interface StreamState {
 export function ChatView({
   chat,
   baseUrl,
-  forgeUrl,
-  unloadForgeAfterImage,
-  imageParams,
+  image,
   scene,
   models,
 }: ChatViewProps) {
@@ -76,6 +74,7 @@ export function ChatView({
 
   const [stream, setStream] = useState<StreamState | null>(null);
   const [phase, setPhase] = useState<ImagePhase | null>(null);
+  const [progress, setProgress] = useState<ProgressReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -202,6 +201,7 @@ export function ChatView({
       } finally {
         abortRef.current = null;
         setPhase(null);
+        setProgress(null);
       }
     },
     [describeError],
@@ -210,16 +210,23 @@ export function ChatView({
   const render = useCallback(
     async (prompt: string, caption: string, signal: AbortSignal) => {
       setPhase("drawing");
-      const image = await generateImage(forgeUrl, prompt, signal, imageParams);
-      await addMessage(chat.id, "assistant", caption, { images: [image] });
+      setProgress(null);
 
-      if (unloadForgeAfterImage) {
+      const backend = createImageBackend(image);
+      const track = createProgressTracker();
+      const images = await backend.generate(prompt, {
+        signal,
+        onProgress: ({ value, max }) => setProgress(track(value, max, Date.now())),
+      });
+      await addMessage(chat.id, "assistant", caption, { images });
+
+      if (backend.unloadAfterImage) {
         try {
-          await unloadCheckpoint(forgeUrl);
+          await backend.unload();
         } catch {}
       }
     },
-    [chat.id, forgeUrl, imageParams, unloadForgeAfterImage],
+    [chat.id, image],
   );
 
   const draw = useCallback(
@@ -422,7 +429,16 @@ export function ChatView({
           {phase && (
             <div className="flex items-center gap-2 text-sm text-zinc-500">
               <Loader2 size={16} className="animate-spin" />
-              {t(phase === "describing" ? "chat.describingScene" : "chat.generatingImage")}
+              {phase === "describing"
+                ? t("chat.describingScene")
+                : progress?.etaSeconds != null
+                  ? t("chat.generatingImageEta", {
+                      percent: progress.percent,
+                      eta: formatEta(progress.etaSeconds),
+                    })
+                  : progress
+                    ? t("chat.generatingImageProgress", { percent: progress.percent })
+                    : t("chat.generatingImage")}
             </div>
           )}
 

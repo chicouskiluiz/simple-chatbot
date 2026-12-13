@@ -3,7 +3,6 @@ export const DEFAULT_IMAGE_PARAMS = {
   cfgScale: 7,
   width: 1024,
   height: 1024,
-  complementaryPrompt: "",
   negativePrompt:
     "low quality, ugly, unfinished, out of focus, deformed, disfigure, blurry, smudged, restricted palette, flat colors, painting style, anime style",
 };
@@ -42,23 +41,11 @@ export function normalizeImageParams(input: Partial<ImageParams>): ImageParams {
     ),
     width: snapSize(input.width, DEFAULT_IMAGE_PARAMS.width),
     height: snapSize(input.height, DEFAULT_IMAGE_PARAMS.height),
-    complementaryPrompt:
-      typeof input.complementaryPrompt === "string"
-        ? input.complementaryPrompt
-        : DEFAULT_IMAGE_PARAMS.complementaryPrompt,
     negativePrompt:
       typeof input.negativePrompt === "string"
         ? input.negativePrompt
         : DEFAULT_IMAGE_PARAMS.negativePrompt,
   };
-}
-
-export function withComplement(prompt: string, complement: string): string {
-  const base = prompt.trim();
-  const extra = complement.trim();
-  if (!extra) return base;
-  if (!base) return extra;
-  return /[.,;:!?]$/.test(base) ? `${base} ${extra}` : `${base}, ${extra}`;
 }
 
 export type ForgeErrorCode = "unreachable" | "status" | "empty" | "server";
@@ -107,29 +94,30 @@ export async function unloadCheckpoint(baseUrl: string, signal?: AbortSignal) {
   await request(joinUrl(baseUrl, "/sdapi/v1/unload-checkpoint"), { method: "POST", signal });
 }
 
-export async function generateImage(
+export async function generateImages(
   baseUrl: string,
   prompt: string,
   signal?: AbortSignal,
   params: ImageParams = DEFAULT_IMAGE_PARAMS,
-): Promise<Blob> {
+  batchSize = 1,
+): Promise<Blob[]> {
   const res = await request(joinUrl(baseUrl, "/sdapi/v1/txt2img"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      prompt: withComplement(prompt, params.complementaryPrompt),
+      prompt,
       negative_prompt: params.negativePrompt,
       steps: params.steps,
       cfg_scale: params.cfgScale,
       width: params.width,
       height: params.height,
-      batch_size: 1,
+      batch_size: batchSize,
     }),
     signal,
   });
 
   const data = (await res.json()) as { images?: string[] };
-  const first = data.images?.[0];
-  if (!first) throw new ForgeError("empty");
-  return base64ToBlob(first, "image/png");
+  const images = (data.images ?? []).slice(0, batchSize);
+  if (images.length === 0) throw new ForgeError("empty");
+  return images.map((image) => base64ToBlob(image, "image/png"));
 }

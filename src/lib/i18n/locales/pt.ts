@@ -149,13 +149,38 @@ export const pt = {
   "error.forgeStatus": "Forge respondeu {status}",
   "error.forgeEmpty": "O Forge não devolveu nenhuma imagem",
   "error.sceneEmpty": "O modelo não devolveu uma descrição da cena",
+  "error.comfyUnreachable":
+    "Não foi possível alcançar o ComfyUI. Confira o endereço, se ele está rodando e se foi iniciado com --enable-cors-header para esta origem.",
+  "error.comfyStatus": "O ComfyUI respondeu {status}",
+  "error.comfyRejected": "O ComfyUI recusou o workflow: {message}",
+  "error.comfyFailed": "A geração falhou no ComfyUI: {message}",
+  "error.comfyEmpty": "O ComfyUI não devolveu nenhuma imagem",
+  "chat.generatingImageProgress": "Gerando imagem… {percent}%",
+  "chat.generatingImageEta": "Gerando imagem… {percent}% · faltam ~{eta}",
+  "settings.imageBackend": "Gerador de imagens",
+  "settings.imageBatch": "Imagens por geração",
+  "settings.imageBatchHint":
+    "De {min} a {max}. Várias imagens de uma vez usam mais VRAM; no ComfyUI o lote é calculado junto, então tamanhos grandes podem estourar a memória.",
+  "settings.comfyUrl": "Endereço do ComfyUI",
+  "settings.comfyHint":
+    "O ComfyUI precisa ter sido iniciado com --enable-cors-header para a origem desta página. O workflow é fixo (Chroma1-HD em GGUF) e exige o nó ComfyUI-GGUF.",
+  "settings.comfySampling":
+    "Steps, CFG, sampler e scheduler são fixos no workflow: 30 steps, CFG 4, euler, scheduler beta com alpha e beta 0,4.",
+  "settings.comfyUnload": "Descarregar o ComfyUI após cada imagem",
+  "settings.comfyUnloadHint":
+    "Libera VRAM e RAM logo depois de gerar, mas a próxima imagem recarrega os modelos.",
+  "settings.comfyNegativeHint":
+    "Vem preenchido com o negative do workflow do Chroma. Vazio não envia nada.",
+  "settings.comfyConnected": "Conectado — ComfyUI {version}",
+  "settings.comfyMissingNodes": "Faltam nós no ComfyUI: {nodes}",
+  "settings.comfyMissingFiles": "Faltam arquivos do modelo: {files}",
 
   "settings.sectionChat": "Configurações do chat",
   "settings.sectionImage": "Configurações de geração de imagem",
   "settings.sectionScene": "Configurações de descrição da cena",
   "settings.imageComplement": "Prompt complementar",
   "settings.imageComplementHint":
-    "Acrescentado ao final do prompt de toda imagem enviada ao Forge, inclusive à descrição vinda do Ollama. Serve para estilo e qualidade. Vazio não acrescenta nada.",
+    "Acrescentado ao final do prompt de toda imagem enviada ao gerador, inclusive à descrição vinda do Ollama. Vale para o Forge e para o ComfyUI. Serve para estilo e qualidade. Vazio não acrescenta nada.",
   "settings.imageNegative": "Negative prompt",
   "settings.imageNegativeHint":
     "O que o modelo deve evitar. O Forge o ignora com CFG 1; modelos base, como o Chroma, dependem dele. Vazio não envia nada.",
