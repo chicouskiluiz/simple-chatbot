@@ -44,7 +44,10 @@ What is covered, and why it is worth covering:
   only code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
   deterministic; do not fake the timers themselves or Dexie hangs.
 - `storage/store.test.ts` — the two invariants that break React rather than show a wrong value:
-  `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults.
+  `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults; plus
+  the one-time migration from `localStorage`.
+- `backup/backup.test.ts` — the round trip (a `Blob`'s bytes and type included), replace rather than
+  merge, rollback when a row fails, and every rejection code.
 - `i18n/translate.test.ts` — interpolation, plus a check that every locale uses the same `{placeholders}` as
   `pt`. TypeScript already guarantees the keys match; it cannot guarantee the placeholders do.
 - `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
@@ -148,7 +151,8 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
 | `settings/` | `appSettings.ts` (the global settings store), `imageSettings.ts` and `sceneSettings.ts` |
 | `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
-| `storage/` | `store.ts`, the `localStorage` + `useSyncExternalStore` factory, and `uuid.ts` (`newId`) |
+| `storage/` | `store.ts`, the IndexedDB + `useSyncExternalStore` factory, `useStoresReady.ts` and `uuid.ts` (`newId`) |
+| `backup/` | `backup.ts`, the export and import of the whole database |
 | `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
 
 A new file goes in the folder of its subject. Inside `src/lib/` modules import each other with
@@ -164,10 +168,24 @@ folder (`ollama/client.ts`, not `ollama/ollama.ts`).
   `model` and `options` live **on the chat row**, which is what makes them per-conversation. `Message.stats`
   holds the timings from the stream's final chunk; it is optional because messages written before
   it existed — and answers stopped mid-stream — have none, so every reader must handle its absence.
-- `src/lib/storage/store.ts` — `createStore`, the `localStorage` + `useSyncExternalStore` pattern shared by
-  settings and locale. `getServerSnapshot` must keep returning the defaults, otherwise the static
-  HTML and the hydrated client disagree; `getSnapshot` must return a stable reference or React
-  re-renders forever.
+- `src/lib/storage/store.ts` — `createStore`, the IndexedDB (`settings` table, `db.version(3)`) +
+  `useSyncExternalStore` pattern shared by settings and locale. IndexedDB is async, so a store serves
+  its defaults until `load()` resolves and then notifies; `page.tsx` renders nothing until
+  `useStoresReady` says every store loaded, so no component acts on defaults (a fetch to the default
+  `baseUrl`, a flash of the wrong language). `load()` also migrates the old `localStorage` key once:
+  it copies it into the table, then removes it, and an existing row wins over a leftover legacy key.
+  `getServerSnapshot` must keep returning the defaults, otherwise the static HTML and the hydrated
+  client disagree; `getSnapshot` must return a stable reference or React re-renders forever.
+
+- `src/lib/backup/backup.ts` — the dump behind **Settings → Backup**. It is generic on purpose: it
+  walks `db.tables`, never naming one, so a new table or field is covered with no change here, and
+  the settings are in it because they live in a table. `Blob` does not survive `JSON.stringify` (it
+  becomes `{}`), so `encode`/`decode` swap any `Blob`, at any depth, for `{ $blob, type }` in base64.
+  The envelope carries `kind`, `version` and `dbVersion`; a file from a newer `dbVersion`, or naming
+  a table this build lacks, is rejected before anything is touched. Import is one `rw` transaction
+  that clears every table and `bulkAdd`s the rows, so a failure rolls back and the old data stays.
+  The UI reloads the page afterwards, because the stores hold an in-memory snapshot. Errors are
+  `BackupErrorCode` values, mapped to `backup.err*` keys like the profile import.
 - `src/lib/settings/appSettings.ts` — `baseUrl`, default model and default system prompt. An empty
   `defaultSystemPrompt` means "use the translated `prompt.default`", which is what keeps a new
   chat's prompt in the current language.

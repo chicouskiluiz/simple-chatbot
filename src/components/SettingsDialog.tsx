@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BackupSection } from "./BackupSection";
 import { ChatConfigFields } from "./ChatConfigFields";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { LOCALES, useLocale, useT, type Locale } from "@/lib/i18n/translate";
@@ -547,6 +548,10 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
               </p>
             </div>
           </section>
+
+          <hr className="border-zinc-800" />
+
+          <BackupSection />
         </div>
 
         <div className="flex justify-end gap-2 border-t border-zinc-800 px-5 py-4">

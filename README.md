@@ -100,7 +100,8 @@ src/
 │  ├─ profiles/  profile shape, export and import
 │  ├─ settings/  global, image and scene description settings
 │  ├─ i18n/      translations (locales/), the locale hook and error messages
-│  ├─ storage/   the localStorage store behind settings and locale
+│  ├─ backup/    export and import of everything the app stores
+│  ├─ storage/   the IndexedDB store behind settings and locale
 │  └─ ui/        pure helpers behind components: scroll, stats, zoom
 └─ __tests__/lib/   the tests, mirroring src/lib/
 ```
@@ -296,10 +297,14 @@ Ollama, and the image prompts go to Forge or ComfyUI, whichever you chose.
 
 - Chats, messages, profiles and generated images: IndexedDB (`simple-chatbot`). Images are stored as
   binary blobs, so a long image chat grows the database.
-- Settings, including the generator addresses and the image parameters: `localStorage`
-  (`simple-chatbot:settings`)
+- Settings and language, including the generator addresses and the image parameters: the same
+  IndexedDB, in the `settings` table. Versions that predate it kept them in `localStorage`; the first
+  load moves them over.
 
-Clearing the site data wipes the history.
+Clearing the site data wipes everything, so use **Settings → Backup** to export it all (chats,
+images, profiles and settings) to one JSON file and import it again later or on another machine.
+Importing replaces everything that exists in the browser, after a confirmation, and reloads the
+page.
 
 ## License
 
