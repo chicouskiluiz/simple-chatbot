@@ -499,8 +499,8 @@ export function ChatView({
           )}
 
           {messages.map((message, index) => (
+            <div key={message.id} data-message-id={message.id} className="rounded-xl transition-shadow duration-500">
             <MessageBubble
-              key={message.id}
               message={message}
               onRegenerate={
                 !busy && isLastAnswer(messages, index)
@@ -545,6 +545,7 @@ export function ChatView({
                   : undefined
               }
             />
+            </div>
           ))}
 
           {stream && (

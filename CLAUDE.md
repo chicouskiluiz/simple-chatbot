@@ -602,7 +602,12 @@ On, an image is **attached** instead:
 - Never unload an Ollama model while a chat answer is streaming (`isChatStreaming`): with chat and
   images in parallel the unload would cut the answer being written. The unload is skipped then.
 - The status of a job lives inside the message (a placeholder with the aspect ratio of the
-  generator's size, so the picture arriving does not shove the text being read).
+  generator's size, so the picture arriving does not shove the text being read) and in the queue
+  popover beside the chat title, which also keeps finished and failed notices until dismissed. The
+  notices are per chat, so one that finishes while another chat is open shows up when this one is.
+  A job and a notice carry the `messageId`, and clicking one scrolls to that message
+  (`ui/jumpToMessage.ts`, which finds it by the `data-message-id` on the wrapper `ChatView` puts
+  around each bubble) and flashes a ring on it; a message deleted meanwhile is simply not found.
 - Regenerating a generation is only offered while the setting is on, because it needs the queue;
   removing one is always available. An old-style image answer keeps its old buttons in both modes.
 - Not verified against a real Forge or ComfyUI from the app: covered by the unit tests only.

@@ -3,6 +3,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { ChatSettingsDialog } from "./ChatSettingsDialog";
+import { ImageQueue } from "./ImageQueue";
 import type { Chat } from "@/lib/db/database";
 import { useT } from "@/lib/i18n/translate";
 import type { OllamaModel } from "@/lib/ollama/client";
@@ -19,9 +20,12 @@ export function ChatHeader({ chat, models }: ChatHeaderProps) {
   return (
     <header className="border-b border-zinc-800 bg-zinc-950">
       <div className="flex items-center gap-3 px-4 py-3">
-        <h1 className="flex-1 truncate text-sm font-medium text-zinc-200">
-          {chat.title || t("chat.untitled")}
-        </h1>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <h1 className="truncate text-sm font-medium text-zinc-200">
+            {chat.title || t("chat.untitled")}
+          </h1>
+          <ImageQueue chatId={chat.id} />
+        </div>
 
         <span className="max-w-56 truncate text-xs text-zinc-500">
           {chat.model || t("chat.noModel")}

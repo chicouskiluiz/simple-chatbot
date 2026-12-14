@@ -252,7 +252,9 @@ without the percentage.
   free: a scene image is attached to the answer it was made from, and an image from the image button
   becomes a message at the place where it was asked, with a placeholder until the picture arrives.
   Each picture has its own *generate again* (a scene is described again from the message as it is
-  now, so an edited answer gives a new description) and *remove* buttons. Jobs run one at a time, and reloading the page drops the jobs that were running.
+  now, so an edited answer gives a new description) and *remove* buttons. Jobs run one at a time, and
+  the **queue** button next to the chat title lists what is running and waiting, removes a job,
+  shows a notice when one finishes or fails, and clicking a job or a notice scrolls to its message. Reloading the page drops the jobs that were running.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
