@@ -259,6 +259,7 @@ Under *Image generation*:
 |---|---|
 | Image generator | Forge or ComfyUI. The fields below follow the choice. |
 | Address | Where the generator is. Each one keeps its own address. |
+| Unload Ollama model when generating an image | On by default. Unloads the Ollama models (`keep_alive: 0`) before the image is drawn, and after the scene description when there is one. Turn it off when memory fits both models; the next chat message then skips the reload. |
 | Unload after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
 | Width, height | Sent with every image. Each generator keeps its own size. |
 | Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |
@@ -283,8 +284,8 @@ slower description. *Restore defaults* resets the section.
 
 ### Memory
 
-Ollama and the image generator usually share one GPU. Before every image the app unloads the Ollama
-models (`keep_alive: 0`), so the next chat message pays the reload. The generator keeps its own
+Ollama and the image generator usually share one GPU. Unless *Unload Ollama model when generating an image* is off, the app unloads the Ollama
+models (`keep_alive: 0`) before every image, so the next chat message pays the reload. The generator keeps its own
 models loaded after an image; turn on *Unload after each image* if you need that memory back,
 knowing the next image then reloads them, which can take about a minute with a 9B model. On the
 development machine, ComfyUI held about 10 GB of VRAM after an image and went back to about 1.5 GB,

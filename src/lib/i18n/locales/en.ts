@@ -163,6 +163,9 @@ export const en: Messages = {
   "chat.generatingImageProgress": "Generating image… {percent}%",
   "chat.generatingImageEta": "Generating image… {percent}% · ~{eta} left",
   "settings.imageBackend": "Image generator",
+  "settings.unloadOllama": "Unload Ollama model when generating an image",
+  "settings.unloadOllamaHint":
+    "Frees the chat model's VRAM before the image, but the next message reloads the model. Turn off if memory fits both.",
   "settings.imageBatch": "Images per generation",
   "settings.imageBatchHint":
     "From {min} to {max}. Several images at once use more VRAM; in ComfyUI the batch is computed together, so large sizes can run out of memory.",

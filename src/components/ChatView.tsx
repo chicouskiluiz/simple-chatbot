@@ -179,10 +179,11 @@ export function ChatView({
 
   const unload = useCallback(
     async (...names: string[]) => {
+      if (!image.unloadOllamaBeforeImage) return;
       const targets = [...new Set(names.filter(Boolean))];
       await Promise.allSettled(targets.map((name) => unloadModel(baseUrl, name)));
     },
-    [baseUrl],
+    [baseUrl, image.unloadOllamaBeforeImage],
   );
 
   const runImageJob = useCallback(

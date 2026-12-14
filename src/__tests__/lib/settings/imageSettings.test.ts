@@ -50,6 +50,12 @@ describe("normalizeImageSettings", () => {
     ).toBe(false);
   });
 
+  it("unloads Ollama before an image by default, and keeps an explicit false", () => {
+    expect(normalizeImageSettings().unloadOllamaBeforeImage).toBe(true);
+    expect(normalizeImageSettings({ unloadOllamaBeforeImage: false }).unloadOllamaBeforeImage).toBe(false);
+    expect(normalizeImageSettings({ unloadOllamaBeforeImage: "no" }).unloadOllamaBeforeImage).toBe(true);
+  });
+
   it("fills missing Forge params from the defaults", () => {
     const { forge } = normalizeImageSettings({ forge: { params: { steps: 4, cfgScale: 1 } } });
 
