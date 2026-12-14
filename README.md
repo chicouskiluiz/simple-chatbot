@@ -246,8 +246,13 @@ without the percentage.
   of to the chat model. **Images per generation** sets how many come back at once, in one message.
 - **Scene button** (image icon, on a text answer): a model reads the conversation up to that
   answer and writes a description of the current scene in English, and that description goes to the
-  generator. It is kept under a collapsed **Scene description** block below the picture, and
-  *regenerate* redraws from it without asking the model again.
+  generator. It is kept under a collapsed **Scene description** block below the picture.
+- **Asynchronous generation** (off by default, see the settings below). Off, the chat is blocked until
+  the image comes back, and a scene image is a new message at the end of the chat. On, the chat stays
+  free: a scene image is attached to the answer it was made from, and an image from the image button
+  becomes a message at the place where it was asked, with a placeholder until the picture arrives.
+  Each picture has its own *generate again* (a scene is described again from the message as it is
+  now, so an edited answer gives a new description) and *remove* buttons. Jobs run one at a time, and reloading the page drops the jobs that were running.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
@@ -262,6 +267,7 @@ Under *Image generation*:
 | Image generator | Forge or ComfyUI. The fields below follow the choice. |
 | Address | Where the generator is. Each one keeps its own address. |
 | Unload Ollama model when generating an image | On by default. Unloads the Ollama models (`keep_alive: 0`) before the image is drawn, and after the scene description when there is one. Turn it off when memory fits both models; the next chat message then skips the reload. |
+| Enable asynchronous image generation | Off by default. Keeps the chat usable while images are generated (see *Using it*). Images generated this way are attached to messages; chats made before keep their image messages as they were. |
 | Unload after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
 | Width, height | Sent with every image. Each generator keeps its own size. |
 | Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |

@@ -164,7 +164,17 @@ export const pt = {
   "settings.unloadOllama": "Descarregar modelo do Ollama ao gerar imagem",
   "settings.unloadOllamaHint":
     "Libera a VRAM do modelo de chat antes da imagem, mas a próxima mensagem recarrega o modelo. Desligue se a memória comportar os dois.",
+  "settings.asyncGeneration": "Habilitar geração de imagem assíncrona",
+  "settings.asyncGenerationHint":
+    "A imagem é anexada à mensagem que a originou e o chat continua livre enquanto ela é gerada. Desligado, o chat fica bloqueado até a imagem voltar.",
+  "chat.regenerateImage": "Gerar esta imagem de novo",
+  "chat.removeImage": "Remover estas imagens",
+  "chat.removeImageConfirm": "Remover estas imagens?",
   "chat.scrollToLatest": "Ir para a mensagem mais recente",
+  "queue.queued": "Na fila",
+  "queue.describing": "Descrevendo a cena…",
+  "queue.jobScene": "Cena: {text}",
+  "queue.jobImage": "Imagem: {text}",
   "settings.imageBatch": "Imagens por geração",
   "settings.imageBatchHint":
     "De {min} a {max}. Várias imagens de uma vez usam mais VRAM; no ComfyUI o lote é calculado junto, então tamanhos grandes podem estourar a memória.",

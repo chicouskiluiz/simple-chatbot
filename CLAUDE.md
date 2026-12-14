@@ -566,6 +566,47 @@ not indexed, so no Dexie version bump; messages written before them have neither
   version is covered by `ui/progress.test.ts` only, not run against the real server. The scene button
   was not run through ComfyUI, but it goes through the same `render`.
 
+#### Asynchronous generation
+
+`settings.image.asyncGeneration` (off by default) chooses between two flows, and both stay in the
+code: off is the one described above (chat blocked, the image is a message of its own at the end).
+On, an image is **attached** instead:
+
+- A scene image is saved on the answer it came from, in `Message.imageGenerations`
+  (`{ id, prompt, images, createdAt }`, a list, so one answer can hold several). The new field is
+  deliberately not `images`: `isImageAnswer` is `images.length > 0` and hides the text of the
+  message, which would hide the answer the picture belongs to. No Dexie bump, nothing indexed.
+- An image from the composer button is one `assistant` message with `imageOnly: true` and the
+  prompt in `content`, created **when it is asked**, so its `createdAt` is its place in the chat
+  whenever the picture arrives. `textHistory` sends it to the model as a `user` turn (the model
+  still sees it was asked), and `isLastAnswer` ignores it, so regenerating the text answer before
+  it still works and deletes it with the rest.
+- Pending state is **memory only**, in the queue of `image/jobs.ts` (module level,
+  `useSyncExternalStore`), never a flag in the database, so a reload cannot leave a row stuck on
+  "generating": an `imageOnly` message with no picture and no job shows the prompt and a generate
+  button.
+- Jobs run **one at a time** in the order queued, since Forge and ComfyUI handle one at a time and
+  the GPU is shared. Cancelling a running job aborts it and removes it from the list at once, but the
+  next job waits until it has stopped. Each job has its own `AbortController`, so Stop in the composer
+  only concerns the chat stream, and leaving the chat does not abort a job (`ChatView` unmount only
+  aborts the stream).
+- A job reads what it needs **when it runs**, from the database: the scene description is made from
+  the messages up to the answer as they are then, and a prompt job uses the current `content`. That
+  is what makes *generate again* after an edit use the edited text. Settings, the model names and the
+  translated prompts are captured when it is queued.
+- The result is written by id inside one `rw` transaction (`saveGeneration`), and only if the
+  message still exists, so a message deleted meanwhile is not brought back and two jobs finishing on
+  the same answer do not overwrite each other. Deleting a message, a generation, a chat, or cutting
+  the chat with regenerate or revert cancels the jobs they make pointless (`messageCreatedAt` is
+  what the cut is compared with).
+- Never unload an Ollama model while a chat answer is streaming (`isChatStreaming`): with chat and
+  images in parallel the unload would cut the answer being written. The unload is skipped then.
+- The status of a job lives inside the message (a placeholder with the aspect ratio of the
+  generator's size, so the picture arriving does not shove the text being read).
+- Regenerating a generation is only offered while the setting is on, because it needs the queue;
+  removing one is always available. An old-style image answer keeps its old buttons in both modes.
+- Not verified against a real Forge or ComfyUI from the app: covered by the unit tests only.
+
 ### Icons
 
 `lucide-react`, imported per icon (`import { RotateCcw } from "lucide-react"`) so tree shaking keeps
