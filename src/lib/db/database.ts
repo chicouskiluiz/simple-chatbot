@@ -26,6 +26,13 @@ export interface Profile {
   updatedAt: number;
 }
 
+export interface ImageGeneration {
+  id: string;
+  prompt: string;
+  images: Blob[];
+  createdAt: number;
+}
+
 export interface Message {
   id: string;
   chatId: string;
@@ -35,6 +42,8 @@ export interface Message {
   stats?: ChatStats;
   images?: Blob[];
   imagePrompt?: boolean;
+  imageOnly?: boolean;
+  imageGenerations?: ImageGeneration[];
   createdAt: number;
 }
 
@@ -101,7 +110,14 @@ export async function addMessage(
   chatId: string,
   role: Role,
   content: string,
-  extra?: { thinking?: string; stats?: ChatStats; images?: Blob[]; imagePrompt?: boolean },
+  extra?: {
+    thinking?: string;
+    stats?: ChatStats;
+    images?: Blob[];
+    imagePrompt?: boolean;
+    imageOnly?: boolean;
+    imageGenerations?: ImageGeneration[];
+  },
 ): Promise<Message> {
   const message: Message = {
     id: newId(),
@@ -112,6 +128,8 @@ export async function addMessage(
     stats: extra?.stats,
     images: extra?.images,
     imagePrompt: extra?.imagePrompt,
+    imageOnly: extra?.imageOnly,
+    imageGenerations: extra?.imageGenerations,
     createdAt: Date.now(),
   };
   await db.messages.add(message);
@@ -125,6 +143,35 @@ export async function updateMessage(messageId: string, changes: Partial<Message>
 
 export async function deleteMessage(messageId: string) {
   await db.messages.delete(messageId);
+}
+
+export async function messagesUpTo(chatId: string, messageId: string): Promise<Message[] | null> {
+  const all = await db.messages.where("chatId").equals(chatId).sortBy("createdAt");
+  const index = all.findIndex((m) => m.id === messageId);
+  return index === -1 ? null : all.slice(0, index + 1);
+}
+
+export async function saveGeneration(messageId: string, generation: ImageGeneration) {
+  await db.transaction("rw", db.messages, async () => {
+    const message = await db.messages.get(messageId);
+    if (!message) return;
+    const current = message.imageGenerations ?? [];
+    const exists = current.some((g) => g.id === generation.id);
+    const next = exists
+      ? current.map((g) => (g.id === generation.id ? generation : g))
+      : [...current, generation];
+    await db.messages.update(messageId, { imageGenerations: next });
+  });
+}
+
+export async function removeGeneration(messageId: string, generationId: string) {
+  await db.transaction("rw", db.messages, async () => {
+    const message = await db.messages.get(messageId);
+    if (!message?.imageGenerations) return;
+    await db.messages.update(messageId, {
+      imageGenerations: message.imageGenerations.filter((g) => g.id !== generationId),
+    });
+  });
 }
 
 export async function deleteMessagesFrom(chatId: string, createdAt: number) {

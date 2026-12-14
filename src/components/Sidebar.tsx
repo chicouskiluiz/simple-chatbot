@@ -5,6 +5,7 @@ import { Bookmark, ChevronRight, Pencil, Plus, Settings, X } from "lucide-react"
 import { useState } from "react";
 import { groupChatsByProfile } from "@/lib/chat/groups";
 import { db, deleteChat, updateChat, type Chat } from "@/lib/db/database";
+import { imageJobs } from "@/lib/image/jobs";
 import { useT } from "@/lib/i18n/translate";
 
 interface SidebarProps {
@@ -45,6 +46,8 @@ export function Sidebar({
 
   const handleDelete = async (title: string, chatId: string) => {
     if (!window.confirm(t("sidebar.deleteConfirm", { title }))) return;
+    imageJobs.cancelWhere((job) => job.chatId === chatId);
+    imageJobs.clearNotices(chatId);
     await deleteChat(chatId);
   };
 

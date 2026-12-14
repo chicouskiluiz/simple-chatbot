@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Clapperboard,
+  Image as ImageIcon,
   Pencil,
   RotateCcw,
   SendHorizontal,
@@ -13,8 +13,10 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/lib/db/database";
 import { useT } from "@/lib/i18n/translate";
-import { isImageAnswer } from "@/lib/chat/messages";
+import { isImageAnswer, isImageOnly } from "@/lib/chat/messages";
+import type { ImageJob } from "@/lib/image/jobs";
 import { Collapsible } from "./Collapsible";
+import { ImageJobStatus } from "./ImageJobStatus";
 import { MessageEditor } from "./MessageEditor";
 import { MessageImages } from "./MessageImages";
 import { MessageStats } from "./MessageStats";
@@ -28,6 +30,10 @@ interface MessageBubbleProps {
   onEdit?: (content: string) => void;
   onGenerateScene?: () => void;
   onDelete?: () => void;
+  jobs?: ImageJob[];
+  placeholderRatio?: number;
+  onRegenerateImage?: (generationId?: string) => void;
+  onRemoveImage?: (generationId: string) => void;
 }
 
 const ACTION_CLASS =
@@ -44,6 +50,10 @@ export function MessageBubble({
   onEdit,
   onGenerateScene,
   onDelete,
+  jobs = [],
+  placeholderRatio = 1,
+  onRegenerateImage,
+  onRemoveImage,
 }: MessageBubbleProps) {
   const t = useT();
   const [editing, setEditing] = useState(false);
@@ -104,6 +114,11 @@ export function MessageBubble({
     );
   }
 
+  const generations = message.imageGenerations ?? [];
+  const imageOnly = isImageOnly(message);
+  const newJobs = jobs.filter((job) => !generations.some((g) => g.id === job.generationId));
+  const orphan = imageOnly && generations.length === 0 && jobs.length === 0;
+
   const showActions =
     !editing &&
     (onRegenerate || onEdit || onRevert || onGenerateScene || onDelete || message.stats);
@@ -116,7 +131,70 @@ export function MessageBubble({
 
       {message.images && message.images.length > 0 && <MessageImages images={message.images} />}
 
-      {isImageAnswer(message) ? (
+      {generations.map((generation) => {
+        const job = jobs.find((j) => j.generationId === generation.id);
+        return (
+          <div key={generation.id} className="flex flex-col gap-2">
+            <MessageImages images={generation.images} />
+            {generation.prompt && (
+              <Collapsible label={t("chat.sceneDescription")}>{generation.prompt}</Collapsible>
+            )}
+            {job ? (
+              <ImageJobStatus job={job} ratio={placeholderRatio} />
+            ) : (
+              <div className="flex items-center gap-1">
+                {onRegenerateImage && (
+                  <button
+                    type="button"
+                    onClick={() => onRegenerateImage(generation.id)}
+                    aria-label={t("chat.regenerateImage")}
+                    title={t("chat.regenerateImage")}
+                    className={ACTION_CLASS}
+                  >
+                    <RotateCcw size={ICON_SIZE} />
+                  </button>
+                )}
+                {onRemoveImage && (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveImage(generation.id)}
+                    aria-label={t("chat.removeImage")}
+                    title={t("chat.removeImage")}
+                    className={`${ACTION_CLASS} hover:text-red-400`}
+                  >
+                    <Trash2 size={ICON_SIZE} />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {newJobs.map((job) => (
+        <ImageJobStatus key={job.id} job={job} ratio={placeholderRatio} />
+      ))}
+
+      {orphan && (
+        <div className="flex flex-col gap-2">
+          <Collapsible label={t("chat.sceneDescription")}>{message.content}</Collapsible>
+          {onRegenerateImage && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onRegenerateImage()}
+                aria-label={t("chat.regenerateImage")}
+                title={t("chat.regenerateImage")}
+                className={ACTION_CLASS}
+              >
+                <RotateCcw size={ICON_SIZE} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {imageOnly ? null : isImageAnswer(message) ? (
         message.content && (
           <Collapsible label={t("chat.sceneDescription")}>{message.content}</Collapsible>
         )
@@ -169,7 +247,7 @@ export function MessageBubble({
               title={t("chat.generateScene")}
               className={ACTION_CLASS}
             >
-              <Clapperboard size={ICON_SIZE} />
+              <ImageIcon size={ICON_SIZE} />
             </button>
           )}
           {onDelete && (

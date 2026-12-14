@@ -30,6 +30,7 @@ export interface ImageSettings {
   complementaryPrompt: string;
   batchSize: number;
   unloadOllamaBeforeImage: boolean;
+  asyncGeneration: boolean;
   forge: ForgeSettings;
   comfyui: ComfySettings;
 }
@@ -39,6 +40,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   complementaryPrompt: "",
   batchSize: 1,
   unloadOllamaBeforeImage: true,
+  asyncGeneration: false,
   forge: {
     url: "http://127.0.0.1:7860",
     unloadAfterImage: false,
@@ -58,6 +60,7 @@ export interface StoredImageSettings {
   complementaryPrompt?: unknown;
   batchSize?: unknown;
   unloadOllamaBeforeImage?: unknown;
+  asyncGeneration?: unknown;
   forge?: Partial<Omit<ForgeSettings, "params">> & { params?: Partial<ImageParams> };
   comfyui?: Partial<ComfySettings>;
 }
@@ -100,6 +103,7 @@ export function normalizeImageSettings(
       typeof stored.unloadOllamaBeforeImage === "boolean"
         ? stored.unloadOllamaBeforeImage
         : defaults.unloadOllamaBeforeImage,
+    asyncGeneration: stored.asyncGeneration === true,
     forge: {
       url: text(stored.forge?.url, text(legacy.forgeUrl, defaults.forge.url)),
       unloadAfterImage:

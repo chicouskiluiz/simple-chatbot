@@ -56,6 +56,12 @@ describe("normalizeImageSettings", () => {
     expect(normalizeImageSettings({ unloadOllamaBeforeImage: "no" }).unloadOllamaBeforeImage).toBe(true);
   });
 
+  it("keeps asynchronous generation off unless it is a real true", () => {
+    expect(normalizeImageSettings().asyncGeneration).toBe(false);
+    expect(normalizeImageSettings({ asyncGeneration: true }).asyncGeneration).toBe(true);
+    expect(normalizeImageSettings({ asyncGeneration: "yes" }).asyncGeneration).toBe(false);
+  });
+
   it("fills missing Forge params from the defaults", () => {
     const { forge } = normalizeImageSettings({ forge: { params: { steps: 4, cfgScale: 1 } } });
 

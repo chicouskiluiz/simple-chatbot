@@ -7,6 +7,9 @@ import {
   deleteChat,
   deleteMessage,
   deleteMessagesFrom,
+  messagesUpTo,
+  removeGeneration,
+  saveGeneration,
   createProfile,
   deleteProfile,
   updateProfile,
@@ -422,5 +425,76 @@ describe("image messages", () => {
     const stored = await db.messages.get(question.id);
     expect(stored?.content).toBe("um cachorro");
     expect(stored?.imagePrompt).toBe(true);
+  });
+});
+
+describe("image generations", () => {
+  const generation = (id: string, prompt: string) => ({
+    id,
+    prompt,
+    images: [new Blob(["x"], { type: "image/png" })],
+    createdAt: Date.now(),
+  });
+
+  it("appends a generation and replaces one that has the same id", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+
+    await saveGeneration(message.id, generation("g1", "first"));
+    await saveGeneration(message.id, generation("g2", "second"));
+    await saveGeneration(message.id, generation("g1", "first again"));
+
+    const stored = await db.messages.get(message.id);
+    expect(stored?.imageGenerations?.map((g) => [g.id, g.prompt])).toEqual([
+      ["g1", "first again"],
+      ["g2", "second"],
+    ]);
+    expect(stored?.content).toBe("text");
+  });
+
+  it("does not bring back a message that was deleted while the image was being drawn", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+    await deleteMessage(message.id);
+
+    await saveGeneration(message.id, generation("g1", "late"));
+
+    expect(await db.messages.get(message.id)).toBeUndefined();
+  });
+
+  it("removes only the generation asked for", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+    await saveGeneration(message.id, generation("g1", "first"));
+    await saveGeneration(message.id, generation("g2", "second"));
+
+    await removeGeneration(message.id, "g1");
+
+    const stored = await db.messages.get(message.id);
+    expect(stored?.imageGenerations?.map((g) => g.id)).toEqual(["g2"]);
+  });
+
+  it("keeps both results when two generations finish at the same time", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+
+    await Promise.all([
+      saveGeneration(message.id, generation("g1", "first")),
+      saveGeneration(message.id, generation("g2", "second")),
+    ]);
+
+    const stored = await db.messages.get(message.id);
+    expect(stored?.imageGenerations).toHaveLength(2);
+  });
+
+  it("lists the messages up to the one asked for, and null when it is gone", async () => {
+    const chat = await createChat("m", "");
+    const [a, b, c] = await seed(chat.id, ["a", "b", "c"]);
+
+    expect((await messagesUpTo(chat.id, b.id))?.map((m) => m.content)).toEqual(["a", "b"]);
+    expect((await messagesUpTo(chat.id, c.id))?.length).toBe(3);
+
+    await deleteMessage(a.id);
+    expect(await messagesUpTo(chat.id, a.id)).toBeNull();
   });
 });

@@ -139,6 +139,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
   const [backend, setBackend] = useState<ImageBackendId>(image.backend);
   const [batchSize, setBatchSize] = useState(String(image.batchSize));
   const [unloadOllama, setUnloadOllama] = useState(image.unloadOllamaBeforeImage);
+  const [asyncGeneration, setAsyncGeneration] = useState(image.asyncGeneration);
   const [imageComplement, setImageComplement] = useState(image.complementaryPrompt);
 
   const [forgeUrl, setForgeUrl] = useState(image.forge.url);
@@ -213,13 +214,21 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
     }
   };
 
-  const unloadOllamaField = (
-    <CheckboxField
-      checked={unloadOllama}
-      onChange={setUnloadOllama}
-      label={t("settings.unloadOllama")}
-      hint={t("settings.unloadOllamaHint")}
-    />
+  const ollamaFlagFields = (
+    <>
+      <CheckboxField
+        checked={unloadOllama}
+        onChange={setUnloadOllama}
+        label={t("settings.unloadOllama")}
+        hint={t("settings.unloadOllamaHint")}
+      />
+      <CheckboxField
+        checked={asyncGeneration}
+        onChange={setAsyncGeneration}
+        label={t("settings.asyncGeneration")}
+        hint={t("settings.asyncGenerationHint")}
+      />
+    </>
   );
 
   const handleSave = () => {
@@ -233,6 +242,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
         complementaryPrompt: imageComplement,
         batchSize: Number(batchSize),
         unloadOllamaBeforeImage: unloadOllama,
+        asyncGeneration,
         forge: {
           url: forgeUrl.trim(),
           unloadAfterImage: unloadForge,
@@ -392,7 +402,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                   hint={t("settings.forgeUnloadHint")}
                 />
 
-                {unloadOllamaField}
+                {ollamaFlagFields}
 
                 <div>
                   <NumberGrid
@@ -429,7 +439,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                   hint={t("settings.comfyUnloadHint")}
                 />
 
-                {unloadOllamaField}
+                {ollamaFlagFields}
 
                 <div>
                   <NumberGrid

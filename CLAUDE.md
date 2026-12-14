@@ -67,6 +67,8 @@ What is covered, and why it is worth covering:
   and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
   complementary prompt and batch size.
+- `image/jobs.test.ts` — the job queue behind asynchronous generation: one job at a time, a
+  cancelled running job still holding the queue until it stops, notices, and the stable snapshot.
 
 `deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
@@ -145,7 +147,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `ollama/` | `client.ts`, the only code that talks to Ollama |
 | `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
 | `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history), and `workflow.ts`, the fixed Chroma graph |
-| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement` |
+| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement`; `jobs.ts`, the queue of asynchronous jobs; `draw.ts` and `scene.ts`, the generate-and-store and describe-the-scene steps both modes share |
 | `db/` | `database.ts`, the Dexie schema and every mutation |
 | `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
@@ -361,6 +363,10 @@ Sending, continuing, regenerating and resending are all deliberate requests for 
 bottom, so they bring the view back even if the user had scrolled away — otherwise a pin released
 earlier would swallow the answer the user just asked for.
 
+The jump-to-latest button (a `ChevronDown` over the transcript) shows exactly while the pin is released
+(`!pinnedRef.current`), not by distance: during a stream the gap is often over the threshold while
+the pin is still on, and a distance rule would make the button flicker. Clicking it re-pins.
+
 Scroll anchoring was investigated first and cleared: an isolated harness held the pin with
 `overflow-anchor` both `auto` and `none`, so do not reach for that CSS here.
 
@@ -559,6 +565,52 @@ not indexed, so no Dexie version bump; messages written before them have neither
   1.5 GB, the idle level. The counter was replaced by the percentage and ETA afterwards, and that
   version is covered by `ui/progress.test.ts` only, not run against the real server. The scene button
   was not run through ComfyUI, but it goes through the same `render`.
+
+#### Asynchronous generation
+
+`settings.image.asyncGeneration` (off by default) chooses between two flows, and both stay in the
+code: off is the one described above (chat blocked, the image is a message of its own at the end).
+On, an image is **attached** instead:
+
+- A scene image is saved on the answer it came from, in `Message.imageGenerations`
+  (`{ id, prompt, images, createdAt }`, a list, so one answer can hold several). The new field is
+  deliberately not `images`: `isImageAnswer` is `images.length > 0` and hides the text of the
+  message, which would hide the answer the picture belongs to. No Dexie bump, nothing indexed.
+- An image from the composer button is one `assistant` message with `imageOnly: true` and the
+  prompt in `content`, created **when it is asked**, so its `createdAt` is its place in the chat
+  whenever the picture arrives. `textHistory` sends it to the model as a `user` turn (the model
+  still sees it was asked), and `isLastAnswer` ignores it, so regenerating the text answer before
+  it still works and deletes it with the rest.
+- Pending state is **memory only**, in the queue of `image/jobs.ts` (module level,
+  `useSyncExternalStore`), never a flag in the database, so a reload cannot leave a row stuck on
+  "generating": an `imageOnly` message with no picture and no job shows the prompt and a generate
+  button.
+- Jobs run **one at a time** in the order queued, since Forge and ComfyUI handle one at a time and
+  the GPU is shared. Cancelling a running job aborts it and removes it from the list at once, but the
+  next job waits until it has stopped. Each job has its own `AbortController`, so Stop in the composer
+  only concerns the chat stream, and leaving the chat does not abort a job (`ChatView` unmount only
+  aborts the stream).
+- A job reads what it needs **when it runs**, from the database: the scene description is made from
+  the messages up to the answer as they are then, and a prompt job uses the current `content`. That
+  is what makes *generate again* after an edit use the edited text. Settings, the model names and the
+  translated prompts are captured when it is queued.
+- The result is written by id inside one `rw` transaction (`saveGeneration`), and only if the
+  message still exists, so a message deleted meanwhile is not brought back and two jobs finishing on
+  the same answer do not overwrite each other. Deleting a message, a generation, a chat, or cutting
+  the chat with regenerate or revert cancels the jobs they make pointless (`messageCreatedAt` is
+  what the cut is compared with).
+- Never unload an Ollama model while a chat answer is streaming (`isChatStreaming`): with chat and
+  images in parallel the unload would cut the answer being written. The unload is skipped then.
+- The status of a job lives inside the message (a placeholder with the aspect ratio of the
+  generator's size, so the picture arriving does not shove the text being read) and in the queue
+  popover beside the chat title, which also keeps finished and failed notices until dismissed. The
+  notices are per chat, so one that finishes while another chat is open shows up when this one is.
+  A job and a notice carry the `messageId`, and clicking one scrolls to that message
+  (`ui/jumpToMessage.ts`, which finds it by the `data-message-id` on the wrapper `ChatView` puts
+  around each bubble) and flashes a ring on it; a message deleted meanwhile is simply not found.
+- Regenerating a generation is only offered while the setting is on, because it needs the queue;
+  removing one is always available. An old-style image answer keeps its old buttons in both modes.
+- Not verified against a real Forge or ComfyUI from the app: covered by the unit tests only.
 
 ### Icons
 

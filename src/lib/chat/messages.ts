@@ -4,8 +4,18 @@ export function isImageAnswer(message: Message): boolean {
   return !!message.images?.length;
 }
 
+export function isImageOnly(message: Message): boolean {
+  return !!message.imageOnly;
+}
+
+function isTextAnswer(message: Message): boolean {
+  return message.role === "assistant" && !isImageOnly(message);
+}
+
 export function textHistory(messages: Message[]): Message[] {
-  return messages.filter((m) => !isImageAnswer(m));
+  return messages
+    .filter((m) => !isImageAnswer(m))
+    .map((m) => (isImageOnly(m) ? { ...m, role: "user" as const } : m));
 }
 
 export interface TranscriptLabels {
@@ -46,8 +56,9 @@ export function sceneUserContent(parts: SceneRequestParts): string {
 }
 
 export function isLastAnswer(messages: Message[], index: number): boolean {
-  if (messages[index]?.role !== "assistant") return false;
-  return messages.every((m, i) => i <= index || m.role !== "assistant");
+  const message = messages[index];
+  if (!message || !isTextAnswer(message)) return false;
+  return messages.every((m, i) => i <= index || !isTextAnswer(m));
 }
 
 export function countAfter(messages: Message[], index: number): number {
