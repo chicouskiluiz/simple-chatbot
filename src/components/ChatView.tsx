@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { Composer } from "./Composer";
@@ -81,12 +81,14 @@ export function ChatView({
   const contentRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const lastTopRef = useRef(0);
+  const [showJump, setShowJump] = useState(false);
 
   const handleScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     pinnedRef.current = nextPinned(pinnedRef.current, el, lastTopRef.current);
     lastTopRef.current = el.scrollTop;
+    setShowJump(!pinnedRef.current);
   };
 
   const stickToBottom = useCallback(() => {
@@ -95,6 +97,12 @@ export function ChatView({
     el.scrollTo({ top: el.scrollHeight, behavior: "instant" });
     lastTopRef.current = el.scrollTop;
   }, []);
+
+  const jumpToLatest = () => {
+    pinnedRef.current = true;
+    setShowJump(false);
+    stickToBottom();
+  };
 
   useEffect(() => {
     stickToBottom();
@@ -367,6 +375,7 @@ export function ChatView({
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <ChatHeader chat={chat} models={models} />
 
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scrollRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-4 py-6">
         <div ref={contentRef} className="mx-auto flex max-w-3xl flex-col gap-6">
           {messages.length === 0 && !stream && (
@@ -449,6 +458,19 @@ export function ChatView({
             </div>
           )}
         </div>
+      </div>
+
+      {showJump && (
+        <button
+          type="button"
+          onClick={jumpToLatest}
+          aria-label={t("chat.scrollToLatest")}
+          title={t("chat.scrollToLatest")}
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-zinc-700 bg-zinc-900/90 p-2 text-zinc-300 shadow-lg transition hover:bg-zinc-800 hover:text-white"
+        >
+          <ChevronDown size={16} />
+        </button>
+      )}
       </div>
 
       <Composer

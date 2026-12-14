@@ -361,6 +361,10 @@ Sending, continuing, regenerating and resending are all deliberate requests for 
 bottom, so they bring the view back even if the user had scrolled away — otherwise a pin released
 earlier would swallow the answer the user just asked for.
 
+The jump-to-latest button (a `ChevronDown` over the transcript) shows exactly while the pin is released
+(`!pinnedRef.current`), not by distance: during a stream the gap is often over the threshold while
+the pin is still on, and a distance rule would make the button flicker. Clicking it re-pins.
+
 Scroll anchoring was investigated first and cleared: an isolated harness held the pin with
 `overflow-anchor` both `auto` and `none`, so do not reach for that CSS here.
 

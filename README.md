@@ -248,6 +248,8 @@ without the percentage.
   answer and writes a description of the current scene in English, and that description goes to the
   generator. It is kept under a collapsed **Scene description** block below the picture, and
   *regenerate* redraws from it without asking the model again.
+- **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
+  goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
   it, double-click resets and Esc closes. The download button appears on hover.
 
