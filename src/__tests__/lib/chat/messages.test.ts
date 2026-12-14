@@ -214,3 +214,44 @@ describe("sceneUserContent", () => {
     expect(sceneUserContent({ ...parts, chatInstructions: "  \n " })).toBe(expected);
   });
 });
+
+describe("image-only messages", () => {
+  const imageOnly = (id: string, content: string, createdAt: number): Message => ({
+    id,
+    chatId: "c",
+    role: "assistant",
+    content,
+    imageOnly: true,
+    imageGenerations: [],
+    createdAt,
+  });
+
+  it("are sent to the model as the user's request", () => {
+    const messages = [...conversation("ua"), imageOnly("img", "a castle", 9)];
+
+    const history = textHistory(messages);
+
+    expect(history.map((m) => [m.role, m.content])).toEqual([
+      ["user", "u0"],
+      ["assistant", "a1"],
+      ["user", "a castle"],
+    ]);
+  });
+
+  it("are never the last answer, and do not stop the text answer before them from being it", () => {
+    const messages = [...conversation("ua"), imageOnly("img", "a castle", 9)];
+
+    expect(isLastAnswer(messages, 2)).toBe(false);
+    expect(isLastAnswer(messages, 1)).toBe(true);
+  });
+
+  it("do not make the question before them look unanswered", () => {
+    const messages = [...conversation("u"), imageOnly("img", "a castle", 9)];
+
+    expect(isUnansweredQuestion(messages, 0)).toBe(false);
+  });
+
+  it("are not image answers of the old kind", () => {
+    expect(isImageAnswer(imageOnly("img", "a castle", 9))).toBe(false);
+  });
+});

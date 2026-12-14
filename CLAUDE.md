@@ -67,6 +67,8 @@ What is covered, and why it is worth covering:
   and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
   complementary prompt and batch size.
+- `image/jobs.test.ts` — the job queue behind asynchronous generation: one job at a time, a
+  cancelled running job still holding the queue until it stops, notices, and the stable snapshot.
 
 `deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
@@ -145,7 +147,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `ollama/` | `client.ts`, the only code that talks to Ollama |
 | `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
 | `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history), and `workflow.ts`, the fixed Chroma graph |
-| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement` |
+| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement`; `jobs.ts`, the queue of asynchronous jobs; `draw.ts` and `scene.ts`, the generate-and-store and describe-the-scene steps both modes share |
 | `db/` | `database.ts`, the Dexie schema and every mutation |
 | `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
