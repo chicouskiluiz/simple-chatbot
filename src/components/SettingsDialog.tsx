@@ -138,6 +138,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
   const { image } = settings;
   const [backend, setBackend] = useState<ImageBackendId>(image.backend);
   const [batchSize, setBatchSize] = useState(String(image.batchSize));
+  const [unloadOllama, setUnloadOllama] = useState(image.unloadOllamaBeforeImage);
   const [imageComplement, setImageComplement] = useState(image.complementaryPrompt);
 
   const [forgeUrl, setForgeUrl] = useState(image.forge.url);
@@ -212,6 +213,15 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
     }
   };
 
+  const unloadOllamaField = (
+    <CheckboxField
+      checked={unloadOllama}
+      onChange={setUnloadOllama}
+      label={t("settings.unloadOllama")}
+      hint={t("settings.unloadOllamaHint")}
+    />
+  );
+
   const handleSave = () => {
     setLocale(draftLocale);
     onSave({
@@ -222,6 +232,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
         backend,
         complementaryPrompt: imageComplement,
         batchSize: Number(batchSize),
+        unloadOllamaBeforeImage: unloadOllama,
         forge: {
           url: forgeUrl.trim(),
           unloadAfterImage: unloadForge,
@@ -381,6 +392,8 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                   hint={t("settings.forgeUnloadHint")}
                 />
 
+                {unloadOllamaField}
+
                 <div>
                   <NumberGrid
                     fields={[
@@ -415,6 +428,8 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                   label={t("settings.comfyUnload")}
                   hint={t("settings.comfyUnloadHint")}
                 />
+
+                {unloadOllamaField}
 
                 <div>
                   <NumberGrid
