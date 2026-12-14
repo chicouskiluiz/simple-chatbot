@@ -244,7 +244,7 @@ without the percentage.
 
 - **Image button** (next to send): the typed text goes to the chosen generator as the prompt, instead
   of to the chat model. **Images per generation** sets how many come back at once, in one message.
-- **Scene button** (clapperboard icon, on a text answer): a model reads the conversation up to that
+- **Scene button** (image icon, on a text answer): a model reads the conversation up to that
   answer and writes a description of the current scene in English, and that description goes to the
   generator. It is kept under a collapsed **Scene description** block below the picture, and
   *regenerate* redraws from it without asking the model again.

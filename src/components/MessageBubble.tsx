@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Clapperboard,
+  Image as ImageIcon,
   Pencil,
   RotateCcw,
   SendHorizontal,
@@ -169,7 +169,7 @@ export function MessageBubble({
               title={t("chat.generateScene")}
               className={ACTION_CLASS}
             >
-              <Clapperboard size={ICON_SIZE} />
+              <ImageIcon size={ICON_SIZE} />
             </button>
           )}
           {onDelete && (
