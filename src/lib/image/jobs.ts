@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { newId } from "../storage/uuid";
 import type { ProgressReport } from "../ui/progress";
 
-export type JobPhase = "queued" | "describing" | "drawing";
+export type JobPhase = "queued" | "describing" | "reviewing" | "drawing";
 
 export interface ImageJob {
   id: string;
