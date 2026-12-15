@@ -470,6 +470,16 @@ not indexed, so no Dexie version bump; messages written before them have neither
   and a cap that cuts the model off while it is still thinking leaves an empty description.
   Measured with Qwen3.5 9B, the same scene took 25 s with high reasoning against 3 s without. A
   different `numCtx` than the chat's makes Ollama reload the model, which costs time.
+- **Review description** (`settings.scene.reviewDescription`, off by default): after the description is
+  written, `sceneReviews` (`image/review.ts`, a module-level queue like `image/jobs.ts`) asks
+  `SceneReviewDialog`, mounted by the `ChatView` of the job's chat, to show it. The dialog shows the
+  prompt **with the complement already applied** and lets the user edit it, describe again
+  (`regenerate` re-runs the describe-and-unload step) or cancel, which is an `AbortError` like any
+  stop. Because the approved text already carries the complement, the image is drawn with
+  `complementaryPrompt` blanked, so the user's edits are literal; `withComplement` also skips a
+  complement the prompt already ends with, so regenerating a stored description does not repeat it.
+  In async mode the job sits in the `reviewing` phase and holds the queue until answered. The
+  composer's plain image prompt is not reviewed, only scene descriptions.
 - `settings/appSettings.ts` normalizes nested groups (`image`, `scene`) field by field on read, so a
   field added later is filled from the defaults instead of the whole saved group being replaced. It
   also **migrates** the keys saved before ComfyUI existed (`forgeUrl`, `unloadForgeAfterImage`,

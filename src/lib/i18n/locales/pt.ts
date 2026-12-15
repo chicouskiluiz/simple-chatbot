@@ -175,6 +175,7 @@ export const pt = {
   "queue.empty": "Nenhuma imagem em andamento ou na fila.",
   "queue.queued": "Na fila",
   "queue.describing": "Descrevendo a cena…",
+  "queue.reviewing": "Aguardando sua revisão…",
   "queue.drawing": "Gerando imagem…",
   "queue.remove": "Remover da fila",
   "queue.done": "Imagem pronta",
@@ -233,10 +234,19 @@ export const pt = {
   "scene.includeChatInstructions": "Enviar o system prompt do chat como contexto",
   "scene.includeChatInstructionsHint":
     "Útil quando ele descreve personagens e cenário. Desligue se o modelo começar a encenar em vez de descrever.",
+  "scene.reviewDescription": "Revisar descrição",
+  "scene.reviewDescriptionHint":
+    "Mostra o prompt completo antes de ele ir para o gerador de imagens, para você editar, gerar de novo ou cancelar.",
   "scene.maxChars": "Limite da conversa enviada (caracteres)",
   "scene.maxCharsHint":
     "As mensagens mais antigas são descartadas primeiro. Entre {min} e {max}.",
   "chat.generateScene": "Gerar imagem desta cena",
+  "review.title": "Revisar o prompt",
+  "review.hint": "Este é exatamente o texto que será enviado ao gerador de imagens.",
+  "review.approve": "Aprovar e gerar",
+  "review.regenerate": "Descrever de novo",
+  "review.cancel": "Cancelar imagem",
+  "review.regenerating": "Descrevendo a cena…",
   "chat.describingScene": "Descrevendo a cena…",
   "prompt.scene":
     "Você descreve cenas para um gerador de imagens. Leia a conversa e descreva a cena atual: quem está presente, aparência, roupas, expressões, pose, ambiente, iluminação e clima. Escreva um único parágrafo em inglês, em linguagem visual e concreta, em terceira pessoa e no presente. Descreva apenas o que dá para ver. Não inclua diálogos, comentários, títulos nem explicações: responda somente com a descrição.",

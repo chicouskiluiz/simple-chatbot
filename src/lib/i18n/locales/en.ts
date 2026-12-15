@@ -177,6 +177,7 @@ export const en: Messages = {
   "queue.empty": "No image in progress or queued.",
   "queue.queued": "Queued",
   "queue.describing": "Describing the scene…",
+  "queue.reviewing": "Waiting for your review…",
   "queue.drawing": "Generating image…",
   "queue.remove": "Remove from queue",
   "queue.done": "Image ready",
@@ -235,10 +236,19 @@ export const en: Messages = {
   "scene.includeChatInstructions": "Send the chat's system prompt as context",
   "scene.includeChatInstructionsHint":
     "Useful when it describes characters and setting. Turn off if the model starts role-playing instead of describing.",
+  "scene.reviewDescription": "Review description",
+  "scene.reviewDescriptionHint":
+    "Shows the full prompt before it goes to the image generator, so you can edit it, generate it again or cancel.",
   "scene.maxChars": "Conversation limit sent (characters)",
   "scene.maxCharsHint":
     "The oldest messages are dropped first. Between {min} and {max}.",
   "chat.generateScene": "Generate an image of this scene",
+  "review.title": "Review the prompt",
+  "review.hint": "This is exactly what will be sent to the image generator.",
+  "review.approve": "Approve and generate",
+  "review.regenerate": "Describe again",
+  "review.cancel": "Cancel image",
+  "review.regenerating": "Describing the scene…",
   "chat.describingScene": "Describing the scene…",
   "prompt.scene":
     "You describe scenes for an image generator. Read the conversation and describe the current scene: who is present, appearance, clothing, expressions, pose, setting, lighting and mood. Write a single paragraph in English, in concrete visual language, in the third person and present tense. Describe only what can be seen. Do not include dialogue, commentary, titles or explanations: reply with the description only.",

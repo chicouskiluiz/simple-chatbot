@@ -4,12 +4,15 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
+import { SceneReviewDialog } from "./SceneReviewDialog";
 import { Composer } from "./Composer";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { useT } from "@/lib/i18n/translate";
 import { drawAndStore } from "@/lib/image/draw";
 import { imageJobs, useImageJobs } from "@/lib/image/jobs";
+import { withComplement } from "@/lib/image/prompt";
+import { sceneReviews, useSceneReviews } from "@/lib/image/review";
 import { describeScene } from "@/lib/image/scene";
 import {
   countAfter,
@@ -55,7 +58,7 @@ interface ChatViewProps {
   models: OllamaModel[];
 }
 
-type ImagePhase = "describing" | "drawing";
+type ImagePhase = "describing" | "reviewing" | "drawing";
 
 interface StreamState {
   content: string;
@@ -89,6 +92,7 @@ export function ChatView({
 
   const jobsSnapshot = useImageJobs();
   const chatJobs = jobsSnapshot.jobs.filter((job) => job.chatId === chat.id);
+  const pendingReview = useSceneReviews().requests.find((request) => request.chatId === chat.id);
 
   const [stream, setStream] = useState<StreamState | null>(null);
   const [phase, setPhase] = useState<ImagePhase | null>(null);
@@ -244,16 +248,36 @@ export function ChatView({
     [describeError],
   );
 
+  const imageForPrompt = useCallback(
+    (): ImageSettings =>
+      scene.reviewDescription ? { ...image, complementaryPrompt: "" } : image,
+    [image, scene.reviewDescription],
+  );
+
+  const reviewPrompt = useCallback(
+    (description: string, regenerate: () => Promise<string>, signal: AbortSignal) => {
+      if (!scene.reviewDescription) return Promise.resolve(description);
+      const complete = (text: string) => withComplement(text, image.complementaryPrompt);
+      return sceneReviews.request({
+        chatId: chat.id,
+        prompt: complete(description),
+        signal,
+        regenerate: async () => complete(await regenerate()),
+      });
+    },
+    [chat.id, image.complementaryPrompt, scene.reviewDescription],
+  );
+
   const render = useCallback(
     async (prompt: string, caption: string, signal: AbortSignal) => {
       setPhase("drawing");
       setProgress(null);
 
-      await drawAndStore(image, prompt, signal, setProgress, async (images) => {
+      await drawAndStore(imageForPrompt(), prompt, signal, setProgress, async (images) => {
         await addMessage(chat.id, "assistant", caption, { images });
       });
     },
-    [chat.id, image],
+    [chat.id, imageForPrompt],
   );
 
   const draw = useCallback(
@@ -269,24 +293,31 @@ export function ChatView({
   const describeAndDraw = useCallback(
     (upTo: Message[]) =>
       runImageJob(async (signal) => {
+        const describe = async () => {
+          try {
+            const text = await describeScene({
+              baseUrl,
+              model: sceneModel,
+              scene,
+              chatSystemPrompt: chat.systemPrompt,
+              upTo,
+              strings: sceneStrings(),
+              signal,
+            });
+            if (!text) throw new Error(t("error.sceneEmpty"));
+            return text;
+          } finally {
+            await unload(sceneModel, chat.model);
+          }
+        };
+
         setPhase("describing");
-        let description = "";
+        let description = await describe();
 
-        try {
-          description = await describeScene({
-            baseUrl,
-            model: sceneModel,
-            scene,
-            chatSystemPrompt: chat.systemPrompt,
-            upTo,
-            strings: sceneStrings(),
-            signal,
-          });
-        } finally {
-          await unload(sceneModel, chat.model);
+        if (scene.reviewDescription) {
+          setPhase("reviewing");
+          description = await reviewPrompt(description, describe, signal);
         }
-
-        if (!description) throw new Error(t("error.sceneEmpty"));
 
         await render(description, description, signal);
       }),
@@ -295,6 +326,7 @@ export function ChatView({
       chat.model,
       chat.systemPrompt,
       render,
+      reviewPrompt,
       runImageJob,
       scene,
       sceneModel,
@@ -322,24 +354,33 @@ export function ChatView({
         setPhase("describing");
         const upTo = (await messagesUpTo(chatId, message.id)) ?? removedMessage();
 
-        let description = "";
-        try {
-          description = await describeScene({
-            baseUrl,
-            model: sceneModel,
-            scene,
-            chatSystemPrompt,
-            upTo,
-            strings,
-            signal,
-          });
-        } finally {
-          await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
+        const describe = async () => {
+          try {
+            const text = await describeScene({
+              baseUrl,
+              model: sceneModel,
+              scene,
+              chatSystemPrompt,
+              upTo,
+              strings,
+              signal,
+            });
+            if (!text) throw new Error(emptyError);
+            return text;
+          } finally {
+            await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
+          }
+        };
+
+        let description = await describe();
+
+        if (scene.reviewDescription) {
+          setPhase("reviewing");
+          description = await reviewPrompt(description, describe, signal);
         }
-        if (!description) throw new Error(emptyError);
 
         setPhase("drawing");
-        await drawAndStore(image, description, signal, setProgress, (images) =>
+        await drawAndStore(imageForPrompt(), description, signal, setProgress, (images) =>
           saveGeneration(message.id, {
             id: generationId,
             prompt: description,
@@ -567,7 +608,9 @@ export function ChatView({
               <Loader2 size={16} className="animate-spin" />
               {phase === "describing"
                 ? t("chat.describingScene")
-                : progress?.etaSeconds != null
+                : phase === "reviewing"
+                  ? t("queue.reviewing")
+                  : progress?.etaSeconds != null
                   ? t("chat.generatingImageEta", {
                       percent: progress.percent,
                       eta: formatEta(progress.etaSeconds),
@@ -608,6 +651,8 @@ export function ChatView({
         onContinue={handleContinue}
         onStop={stop}
       />
+
+      {pendingReview && <SceneReviewDialog key={pendingReview.id} request={pendingReview} />}
     </div>
   );
 }
