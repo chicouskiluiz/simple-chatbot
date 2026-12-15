@@ -70,3 +70,11 @@ describe("clampTranscriptChars", () => {
     expect(clampTranscriptChars(NaN)).toBe(DEFAULT_SCENE_SETTINGS.maxTranscriptChars);
   });
 });
+
+describe("reviewDescription", () => {
+  it("is off by default and ignores a value that is not a boolean", () => {
+    expect(DEFAULT_SCENE_SETTINGS.reviewDescription).toBe(false);
+    expect(normalizeSceneSettings({ reviewDescription: true }).reviewDescription).toBe(true);
+    expect(normalizeSceneSettings({ reviewDescription: "yes" } as never).reviewDescription).toBe(false);
+  });
+});

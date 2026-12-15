@@ -20,3 +20,10 @@ describe("withComplement", () => {
     expect(withComplement("", "photorealistic")).toBe("photorealistic");
   });
 });
+
+describe("withComplement applied twice", () => {
+  it("does not repeat a complement the prompt already ends with", () => {
+    const once = withComplement("A cat sits.", "photorealistic");
+    expect(withComplement(once, "photorealistic")).toBe(once);
+  });
+});

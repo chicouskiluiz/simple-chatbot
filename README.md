@@ -246,7 +246,10 @@ without the percentage.
   of to the chat model. **Images per generation** sets how many come back at once, in one message.
 - **Scene button** (image icon, on a text answer): a model reads the conversation up to that
   answer and writes a description of the current scene in English, and that description goes to the
-  generator. It is kept under a collapsed **Scene description** block below the picture.
+  generator. It is kept under a collapsed **Scene description** block below the picture. With **Review
+  description** on (off by default), the full prompt, complement included, is shown first, and you
+  can edit it, have the model describe the scene again, or cancel; the image is only generated once
+  you approve. While the review is open, the queue waits.
 - **Asynchronous generation** (off by default, see the settings below). Off, the chat is blocked until
   the image comes back, and a scene image is a new message at the end of the chat. On, the chat stays
   free: a scene image is attached to the answer it was made from, and an image from the image button
@@ -288,7 +291,7 @@ For Forge, reasonable starting points, to be tuned:
 Under *Scene description*, everything about the call that writes the description can be tuned, which
 makes it easy to find the best combination by trial: the model (empty uses the chat's), the prompt
 (empty uses the built-in one), the generation parameters including the **reasoning level**, whether
-the chat's system prompt is sent as context, and how much of the conversation is sent. Reasoning is
+the chat's system prompt is sent as context, whether the description is reviewed before it is drawn, and how much of the conversation is sent. Reasoning is
 on *high* by default because it follows the format instructions more closely, at the price of a
 slower description. *Restore defaults* resets the section.
 

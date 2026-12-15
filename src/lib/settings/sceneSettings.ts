@@ -4,6 +4,7 @@ export interface SceneSettings {
   model: string;
   systemPrompt: string;
   includeChatInstructions: boolean;
+  reviewDescription: boolean;
   maxTranscriptChars: number;
   options: ChatOptions;
 }
@@ -14,6 +15,7 @@ export const DEFAULT_SCENE_SETTINGS: SceneSettings = {
   model: "",
   systemPrompt: "",
   includeChatInstructions: true,
+  reviewDescription: false,
   maxTranscriptChars: 12000,
   options: { ...DEFAULT_CHAT_OPTIONS, think: "high" },
 };
@@ -36,6 +38,10 @@ export function normalizeSceneSettings(stored?: Partial<SceneSettings>): SceneSe
       typeof merged.includeChatInstructions === "boolean"
         ? merged.includeChatInstructions
         : DEFAULT_SCENE_SETTINGS.includeChatInstructions,
+    reviewDescription:
+      typeof merged.reviewDescription === "boolean"
+        ? merged.reviewDescription
+        : DEFAULT_SCENE_SETTINGS.reviewDescription,
     maxTranscriptChars: clampTranscriptChars(merged.maxTranscriptChars),
     options: normalizeOptions({ ...DEFAULT_SCENE_SETTINGS.options, ...stored?.options }),
   };

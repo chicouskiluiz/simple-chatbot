@@ -10,6 +10,7 @@ export function useJobText() {
 
   return (job: Pick<ImageJob, "phase" | "progress">) => {
     if (job.phase === "queued") return t("queue.queued");
+    if (job.phase === "reviewing") return t("queue.reviewing");
     if (job.phase === "describing") return t("queue.describing");
     const { progress } = job;
     if (progress?.etaSeconds != null) {
