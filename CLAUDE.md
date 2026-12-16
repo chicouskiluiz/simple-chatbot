@@ -447,10 +447,16 @@ not indexed, so no Dexie version bump; messages written before them have neither
   scene image stores the description there, so it shows under the picture and regenerate redraws
   from it without asking the chat model again. For a plain image prompt `content` stays empty and
   the prompt is the `imagePrompt` message above it.
-- Ollama and the image generator share the GPU, so the chat model is unloaded before every image:
-  `unloadModel` posts `keep_alive: 0` to `/api/generate`, which is the supported way (a short
+- Ollama and the image generator usually share the GPU, so the chat model is unloaded before every
+  image: `unloadModel` posts `keep_alive: 0` to `/api/generate`, which is the supported way (a short
   timeout is not needed). It is best-effort and failures are swallowed, since the image should still
   be attempted. The next chat message pays the reload.
+- That unload is controlled by `settings.image.unloadOllamaBeforeImage` (**on** by default, a
+  checkbox in the image section of the settings dialog). Every unload call in `ChatView` goes
+  through `unloadModels`, which does nothing when it is off. Turn it off when Ollama runs on another
+  machine (a Mac on the LAN, say) or when memory fits both models, so the chat model stays resident
+  and the next message skips the reload. It is a different setting from `unloadAfterImage`, which
+  frees the image generator, not Ollama.
 - The scene button asks a model to describe the current scene, then unloads it in a `finally` (so a
   failed or stopped description still frees the GPU) and passes the text to the generator. The conversation
   goes in as a single user message (`sceneTranscript`, newest turns kept within a character budget)
@@ -464,7 +470,7 @@ not indexed, so no Dexie version bump; messages written before them have neither
   translated `prompt.scene`, the same convention as `defaultSystemPrompt`; "Restore defaults"
   resets the section. The fields are `ChatConfigFields` with `scope="scene"`, so a new generation
   parameter still gets added once. Both models (the scene one and the chat's) are unloaded before
-  Forge, since either may be resident.
+  Forge, since either may be resident, unless `unloadOllamaBeforeImage` is off.
 - The default is `think: "high"`, because reasoning makes the model follow the format rules in
   `prompt.scene` more closely, and `numPredict` stays uncapped: reasoning tokens count against it,
   and a cap that cuts the model off while it is still thinking leaves an empty description.
@@ -488,7 +494,7 @@ not indexed, so no Dexie version bump; messages written before them have neither
   `image.*` wins over a legacy key when both exist.
 - Verified against the real Ollama with a mock Forge that asks `/api/ps` at the moment it is
   called: the model is loaded before the click and `[]` when Forge is reached, for both the scene
-  button and the composer button.
+  button and the composer button (with `unloadOllamaBeforeImage` on, the default).
 - The settings dialog is grouped into three sections under one title: chat (language, Ollama
   address, default model, default system prompt), image generation (the generator, then its address,
   unload toggle, size and, for Forge, steps and cfg; then the batch size, the complementary prompt
