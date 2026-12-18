@@ -48,6 +48,8 @@ What is covered, and why it is worth covering:
   the one-time migration from `localStorage`.
 - `backup/backup.test.ts` — the round trip (a `Blob`'s bytes and type included), replace rather than
   merge, rollback when a row fails, and every rejection code.
+- `storage/erase.test.ts` — `eraseLocalData` deletes every database of the origin, not only the
+  app's, and `cookieExpirations` covers every path prefix and parent domain (none for an IP).
 - `i18n/translate.test.ts` — interpolation, plus a check that every locale uses the same `{placeholders}` as
   `pt`. TypeScript already guarantees the keys match; it cannot guarantee the placeholders do.
 - `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
@@ -153,7 +155,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
 | `settings/` | `appSettings.ts` (the global settings store), `imageSettings.ts` and `sceneSettings.ts` |
 | `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
-| `storage/` | `store.ts`, the IndexedDB + `useSyncExternalStore` factory, `useStoresReady.ts` and `uuid.ts` (`newId`) |
+| `storage/` | `store.ts`, the IndexedDB + `useSyncExternalStore` factory, `useStoresReady.ts`, `uuid.ts` (`newId`) and `erase.ts` (`eraseLocalData`) |
 | `backup/` | `backup.ts`, the export and import of the whole database |
 | `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
 
@@ -188,6 +190,15 @@ folder (`ollama/client.ts`, not `ollama/ollama.ts`).
   that clears every table and `bulkAdd`s the rows, so a failure rolls back and the old data stays.
   The UI reloads the page afterwards, because the stores hold an in-memory snapshot. Errors are
   `BackupErrorCode` values, mapped to `backup.err*` keys like the profile import.
+- `src/lib/storage/erase.ts` — **Settings → Erase local data**, the section after Backup. It clears
+  web storage and cookies, then Cache Storage and service workers, then closes `db` and deletes every
+  database `indexedDB.databases()` lists (plus `db.name`, for browsers without that call), and the
+  UI reloads. IndexedDB goes last because `db.close()` turns Dexie's auto-open off, so nothing may
+  touch `db` afterwards. JavaScript cannot list a cookie's path or domain, so `cookieExpirations`
+  expires each name on every path prefix and parent domain; `HttpOnly` cookies are out of reach,
+  and the app sets none. `caches` and `navigator.serviceWorker` are secure-context only, so they
+  are checked before use. A delete blocked by the app open in another tab waits until that tab
+  closes.
 - `src/lib/settings/appSettings.ts` — `baseUrl`, default model and default system prompt. An empty
   `defaultSystemPrompt` means "use the translated `prompt.default`", which is what keeps a new
   chat's prompt in the current language.

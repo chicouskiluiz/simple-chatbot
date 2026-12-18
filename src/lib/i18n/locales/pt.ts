@@ -227,6 +227,14 @@ export const pt = {
   "backup.errUnsupportedVersion": "versão de formato não suportada",
   "backup.errNewerDatabase": "backup de uma versão mais nova do app",
   "backup.errBadTable": "tabelas com formato inválido",
+  "settings.sectionErase": "Limpar dados locais",
+  "erase.hint":
+    "Apaga tudo o que o app guarda neste navegador: chats, mensagens, imagens, perfis, configurações e cookies. Não há como desfazer; exporte um backup antes se quiser guardar algo.",
+  "erase.button": "Limpar dados locais",
+  "erase.erasing": "Limpando...",
+  "erase.confirm":
+    "Isso apaga todos os chats, perfis, configurações e demais dados salvos neste navegador, e não pode ser desfeito. Continuar?",
+  "erase.failed": "Não foi possível limpar os dados: {reason}.",
   "scene.modelLabel": "Modelo da descrição",
   "scene.modelFromChat": "Usar o modelo do chat",
   "scene.promptLabel": "Prompt da descrição",
