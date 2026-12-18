@@ -52,7 +52,7 @@ npm run dev
 Open <http://localhost:3000>. Everything global lives behind the settings button at the bottom of
 the sidebar, in three sections: **chat** (language, Ollama address, default model, default system
 prompt), **image generation** (the generator, its address and parameters) and **scene description**. The default
-Ollama address is `http://192.168.1.4:11434`.
+Ollama address is `http://localhost:11434`.
 
 To produce the static build (the `out/` folder can be served by any file server):
 

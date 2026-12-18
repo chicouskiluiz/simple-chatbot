@@ -676,7 +676,7 @@ failing one must fall through to the next rather than reject the whole lookup.
 
 The browser makes a cross-origin request to the Ollama host, so the server must allow this origin
 via `OLLAMA_ORIGINS` (and `OLLAMA_HOST=0.0.0.0` to be reachable at all). The default `baseUrl` is
-`http://192.168.1.4:11434`. When a request fails with `Failed to fetch`, that is almost always CORS
+`http://localhost:11434`. When a request fails with `Failed to fetch`, that is almost always CORS
 or the host being down — `describeError` in `src/components/SettingsDialog.tsx` says so to the user.
 
 Browsers block requests from an `https://` page to an `http://` Ollama (mixed content), so this app

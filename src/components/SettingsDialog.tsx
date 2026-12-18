@@ -306,7 +306,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                 <input
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="http://192.168.1.4:11434"
+                  placeholder="http://localhost:11434"
                   className={`flex-1 ${FIELD_CLASS}`}
                 />
                 <button
