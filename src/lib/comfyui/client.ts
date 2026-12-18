@@ -1,11 +1,6 @@
 import { newId } from "../storage/uuid";
-import {
-  CHROMA_FILES,
-  buildWorkflow,
-  requiredNodeClasses,
-  type ComfyGraph,
-  type WorkflowInput,
-} from "./workflow";
+import { applyWorkflow, type CustomWorkflow } from "./customWorkflow";
+import { buildWorkflow, nodeClasses, type ComfyGraph, type WorkflowInput } from "./workflow";
 
 export type ComfyErrorCode = "unreachable" | "status" | "rejected" | "failed" | "empty";
 
@@ -33,7 +28,7 @@ export interface GenerateOptions {
 export interface Inspection {
   version: string;
   missingNodes: string[];
-  missingFiles: { kind: "unet" | "textEncoder" | "vae"; name: string }[];
+  missingOptions: { node: string; input: string; value: string }[];
 }
 
 interface ComfyEvent {
@@ -62,7 +57,9 @@ interface HistoryEntry {
   };
 }
 
-type NodeInfo = Record<string, { input?: { required?: Record<string, unknown[]> } }>;
+type InputSpecs = Record<string, unknown[]>;
+
+type NodeInfo = Record<string, { input?: { required?: InputSpecs; optional?: InputSpecs } }>;
 
 const SOCKET_OPEN_TIMEOUT_MS = 3000;
 const POLL_INTERVAL_MS = 1000;
@@ -296,8 +293,14 @@ function failureMessage(entry: HistoryEntry): string {
   return failure?.[1]?.exception_message ?? "ComfyUI reported an execution error";
 }
 
-function imagesOf(entry: HistoryEntry): ImageRef[] {
-  return Object.values(entry.outputs ?? {}).flatMap((output) => output.images ?? []);
+function imagesOf(entry: HistoryEntry, outputNode: string | null): ImageRef[] {
+  const outputs = entry.outputs ?? {};
+  if (outputNode) return outputs[outputNode]?.images ?? [];
+  return Object.values(outputs).flatMap((output) => output.images ?? []);
+}
+
+function graphFor(input: WorkflowInput, workflow: CustomWorkflow | null): ComfyGraph {
+  return workflow ? applyWorkflow(workflow, input) : buildWorkflow(input);
 }
 
 async function fetchImage(baseUrl: string, ref: ImageRef, signal?: AbortSignal): Promise<Blob> {
@@ -314,6 +317,7 @@ export async function generateImages(
   baseUrl: string,
   input: WorkflowInput,
   { signal, onProgress }: GenerateOptions = {},
+  workflow: CustomWorkflow | null = null,
 ): Promise<Blob[]> {
   const clientId = newId();
   const socket = await openSocket(baseUrl, clientId);
@@ -328,7 +332,7 @@ export async function generateImages(
   try {
     if (signal?.aborted) throw abortError();
 
-    promptId = await queuePrompt(baseUrl, buildWorkflow(input), clientId, signal);
+    promptId = await queuePrompt(baseUrl, graphFor(input, workflow), clientId, signal);
     if (signal?.aborted) {
       onAbort();
       throw abortError();
@@ -345,7 +349,7 @@ export async function generateImages(
       throw new ComfyError("failed", undefined, failureMessage(entry));
     }
 
-    const refs = imagesOf(entry);
+    const refs = imagesOf(entry, workflow?.output ?? null);
     if (refs.length === 0) throw new ComfyError("empty");
     return await Promise.all(refs.map((ref) => fetchImage(baseUrl, ref, signal)));
   } finally {
@@ -365,33 +369,49 @@ async function nodeInfo(baseUrl: string, nodeClass: string, signal?: AbortSignal
   return (await res.json()) as NodeInfo;
 }
 
-function optionsOf(info: NodeInfo, nodeClass: string, input: string): string[] {
-  const options = info[nodeClass]?.input?.required?.[input]?.[0];
-  return Array.isArray(options) ? (options as string[]) : [];
+function comboOptions(spec: unknown[] | undefined): unknown[] | null {
+  if (!spec) return null;
+  const [type, config] = spec;
+  if (Array.isArray(type)) return type;
+  const options = (config as { options?: unknown } | undefined)?.options;
+  return type === "COMBO" && Array.isArray(options) ? options : null;
 }
 
-export async function inspect(baseUrl: string, signal?: AbortSignal): Promise<Inspection> {
+const PLACEHOLDER_INPUT: WorkflowInput = {
+  prompt: "",
+  negativePrompt: "",
+  seed: 0,
+  width: 64,
+  height: 64,
+  batchSize: 1,
+};
+
+export async function inspect(
+  baseUrl: string,
+  workflow: CustomWorkflow | null = null,
+  signal?: AbortSignal,
+): Promise<Inspection> {
   const stats = await request(joinUrl(baseUrl, "/system_stats"), { signal });
   const version =
     ((await stats.json()) as { system?: { comfyui_version?: string } }).system?.comfyui_version ??
     "?";
 
-  const classes = requiredNodeClasses();
+  const graph = graphFor(PLACEHOLDER_INPUT, workflow);
+  const classes = nodeClasses(graph);
   const infos = await Promise.all(classes.map((c) => nodeInfo(baseUrl, c, signal)));
-  const missingNodes = classes.filter((c, i) => !infos[i][c]);
+  const byClass = Object.fromEntries(classes.map((c, i) => [c, infos[i][c]]));
+  const missingNodes = classes.filter((c) => !byClass[c]);
 
-  const byClass = Object.fromEntries(classes.map((c, i) => [c, infos[i]]));
-  const files: Inspection["missingFiles"] = [];
-  const checks = [
-    { kind: "unet", cls: "UnetLoaderGGUF", input: "unet_name", name: CHROMA_FILES.unet },
-    { kind: "textEncoder", cls: "CLIPLoader", input: "clip_name", name: CHROMA_FILES.textEncoder },
-    { kind: "vae", cls: "VAELoader", input: "vae_name", name: CHROMA_FILES.vae },
-  ] as const;
-
-  for (const { kind, cls, input, name } of checks) {
-    if (missingNodes.includes(cls)) continue;
-    if (!optionsOf(byClass[cls], cls, input).includes(name)) files.push({ kind, name });
+  const missingOptions: Inspection["missingOptions"] = [];
+  for (const [node, { class_type, inputs }] of Object.entries(graph)) {
+    const specs = byClass[class_type]?.input;
+    if (!specs) continue;
+    for (const [input, value] of Object.entries(inputs)) {
+      if (typeof value !== "string") continue;
+      const options = comboOptions(specs.required?.[input] ?? specs.optional?.[input]);
+      if (options && !options.includes(value)) missingOptions.push({ node, input, value });
+    }
   }
 
-  return { version, missingNodes, missingFiles: files };
+  return { version, missingNodes, missingOptions };
 }

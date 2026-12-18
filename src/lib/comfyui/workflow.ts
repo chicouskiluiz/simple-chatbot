@@ -94,15 +94,7 @@ export function buildWorkflow(input: WorkflowInput): ComfyGraph {
   };
 }
 
-export function requiredNodeClasses(): string[] {
-  const graph = buildWorkflow({
-    prompt: "",
-    negativePrompt: "",
-    seed: 0,
-    width: 64,
-    height: 64,
-    batchSize: 1,
-  });
+export function nodeClasses(graph: ComfyGraph): string[] {
   return [...new Set(Object.values(graph).map((n) => n.class_type))];
 }
 

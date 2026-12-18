@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ComfyError, freeMemory, generateImages, inspect } from "@/lib/comfyui/client";
-import { CHROMA_FILES, requiredNodeClasses, type WorkflowInput } from "@/lib/comfyui/workflow";
+import { createCustomWorkflow, type CustomWorkflow } from "@/lib/comfyui/customWorkflow";
+import { CHROMA_FILES, buildWorkflow, nodeClasses, type WorkflowInput } from "@/lib/comfyui/workflow";
 import { FakeWebSocket } from "./fakeSocket";
 
 const BASE = "http://comfy.test:8188/";
@@ -376,43 +377,145 @@ describe("freeMemory", () => {
   });
 });
 
+const CUSTOM: CustomWorkflow = createCustomWorkflow("sdxl.json", {
+  "3": {
+    class_type: "KSampler",
+    inputs: {
+      seed: 1,
+      steps: 20,
+      cfg: 7,
+      sampler_name: "euler",
+      model: ["4", 0],
+      positive: ["6", 0],
+      negative: ["7", 0],
+      latent_image: ["5", 0],
+    },
+    _meta: { title: "KSampler" },
+  },
+  "4": {
+    class_type: "CheckpointLoaderSimple",
+    inputs: { ckpt_name: "sdxl.safetensors" },
+    _meta: { title: "" },
+  },
+  "5": {
+    class_type: "EmptyLatentImage",
+    inputs: { width: 1024, height: 1024, batch_size: 1 },
+    _meta: { title: "" },
+  },
+  "6": { class_type: "CLIPTextEncode", inputs: { text: "old", clip: ["4", 1] }, _meta: { title: "" } },
+  "7": { class_type: "CLIPTextEncode", inputs: { text: "bad", clip: ["4", 1] }, _meta: { title: "" } },
+  "8": { class_type: "VAEDecode", inputs: { samples: ["3", 0], vae: ["4", 2] }, _meta: { title: "" } },
+  "9": { class_type: "PreviewImage", inputs: { images: ["8", 0] }, _meta: { title: "" } },
+  "10": {
+    class_type: "SaveImage",
+    inputs: { images: ["8", 0], filename_prefix: "x" },
+    _meta: { title: "" },
+  },
+});
+
+describe("generateImages with an uploaded workflow", () => {
+  it("queues the uploaded graph with the values written where the mapping says", async () => {
+    const server = standardServer({ "POST /prompt": finishWith(success) });
+
+    await generateImages(BASE, INPUT, {}, { ...CUSTOM, output: null });
+
+    const queued = server.calls.find((c) => c.path === "/prompt")?.body?.prompt as Record<
+      string,
+      { class_type: string; inputs: Record<string, unknown> }
+    >;
+    expect(queued["6"].inputs.text).toBe("a house on a hill");
+    expect(queued["7"].inputs.text).toBe("blurry");
+    expect(queued["3"].inputs).toMatchObject({ seed: 7, steps: 20, cfg: 7 });
+    expect(queued["5"].inputs).toEqual({ width: 512, height: 512, batch_size: 2 });
+    expect(queued["10"]).toMatchObject({ class_type: "PreviewImage", inputs: { images: ["8", 0] } });
+  });
+
+  it("returns only the images of the chosen output node", async () => {
+    standardServer({
+      "POST /prompt": finishWith(success),
+      "GET /history/p1": () =>
+        json(
+          history("p1", {
+            outputs: {
+              "9": { images: [{ filename: "preview.png", subfolder: "", type: "temp" }] },
+              "10": {
+                images: [
+                  { filename: "a.png", subfolder: "", type: "temp" },
+                  { filename: "b.png", subfolder: "", type: "temp" },
+                  { filename: "c.png", subfolder: "", type: "temp" },
+                ],
+              },
+            },
+          }),
+        ),
+    });
+
+    expect(CUSTOM.output).toBe("10");
+    expect(await generateImages(BASE, INPUT, {}, CUSTOM)).toHaveLength(3);
+    expect(await generateImages(BASE, INPUT, {}, { ...CUSTOM, output: null })).toHaveLength(4);
+  });
+});
+
 describe("inspect", () => {
-  function inspectServer(options: { missingNode?: string; vaeFiles?: string[] } = {}) {
+  type Specs = Record<string, Record<string, unknown[]>>;
+
+  function inspectServer(classes: string[], specs: Specs, missingNode?: string) {
     const handlers: Record<string, Handler> = {
       "GET /system_stats": () => json({ system: { comfyui_version: "0.3.99" } }),
     };
-    for (const cls of requiredNodeClasses()) {
-      handlers[`GET /object_info/${cls}`] = () => {
-        if (cls === options.missingNode) return json({});
-        const required: Record<string, unknown[]> = {};
-        if (cls === "UnetLoaderGGUF") required.unet_name = [[CHROMA_FILES.unet]];
-        if (cls === "CLIPLoader") required.clip_name = [[CHROMA_FILES.textEncoder]];
-        if (cls === "VAELoader") required.vae_name = [options.vaeFiles ?? [CHROMA_FILES.vae]];
-        return json({ [cls]: { input: { required } } });
-      };
+    for (const cls of classes) {
+      handlers[`GET /object_info/${cls}`] = () =>
+        cls === missingNode ? json({}) : json({ [cls]: { input: { required: specs[cls] ?? {} } } });
     }
     return mockServer(handlers);
   }
 
-  it("reports the version and nothing missing when the setup is complete", async () => {
-    inspectServer();
+  const chromaClasses = nodeClasses(buildWorkflow(INPUT));
 
-    expect(await inspect(BASE)).toEqual({ version: "0.3.99", missingNodes: [], missingFiles: [] });
+  function chromaSpecs(vaeFiles: string[] = [CHROMA_FILES.vae]): Specs {
+    return {
+      UnetLoaderGGUF: { unet_name: [[CHROMA_FILES.unet]] },
+      CLIPLoader: { clip_name: [[CHROMA_FILES.textEncoder]], type: [["flux", "chroma"]] },
+      VAELoader: { vae_name: [vaeFiles] },
+      CLIPTextEncode: { text: ["STRING", { multiline: true }] },
+    };
+  }
+
+  it("reports the version and nothing missing when the setup is complete", async () => {
+    inspectServer(chromaClasses, chromaSpecs());
+
+    expect(await inspect(BASE)).toEqual({ version: "0.3.99", missingNodes: [], missingOptions: [] });
   });
 
   it("names a custom node ComfyUI does not know", async () => {
-    inspectServer({ missingNode: "UnetLoaderGGUF" });
+    inspectServer(chromaClasses, chromaSpecs(), "UnetLoaderGGUF");
 
     const result = await inspect(BASE);
 
     expect(result.missingNodes).toEqual(["UnetLoaderGGUF"]);
-    expect(result.missingFiles).toEqual([]);
+    expect(result.missingOptions).toEqual([]);
   });
 
   it("names a model file ComfyUI does not list", async () => {
-    inspectServer({ vaeFiles: ["taesd", "other.safetensors"] });
+    inspectServer(chromaClasses, chromaSpecs(["taesd", "other.safetensors"]));
 
-    expect((await inspect(BASE)).missingFiles).toEqual([{ kind: "vae", name: CHROMA_FILES.vae }]);
+    expect((await inspect(BASE)).missingOptions).toEqual([
+      { node: "710", input: "vae_name", value: CHROMA_FILES.vae },
+    ]);
+  });
+
+  it("checks the uploaded workflow's own nodes, reading the newer COMBO spec too", async () => {
+    const server = inspectServer(nodeClasses(CUSTOM.graph), {
+      CheckpointLoaderSimple: { ckpt_name: ["COMBO", { options: ["other.safetensors"] }] },
+      KSampler: { sampler_name: [["euler", "dpmpp_2m"]] },
+    });
+
+    const result = await inspect(BASE, CUSTOM);
+
+    expect(server.calls.some((c) => c.path === "/object_info/UnetLoaderGGUF")).toBe(false);
+    expect(result.missingOptions).toEqual([
+      { node: "4", input: "ckpt_name", value: "sdxl.safetensors" },
+    ]);
   });
 
   it("throws unreachable when ComfyUI cannot be reached", async () => {
