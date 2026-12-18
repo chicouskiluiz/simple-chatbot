@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { SceneReviewDialog } from "./SceneReviewDialog";
 import { Composer } from "./Composer";
+import { ImageGallery } from "./ImageGallery";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { useT } from "@/lib/i18n/translate";
@@ -27,6 +28,7 @@ import { withOptions } from "@/lib/chat/chatOptions";
 import type { ImageSettings } from "@/lib/settings/imageSettings";
 import type { SceneSettings } from "@/lib/settings/sceneSettings";
 import { formatEta, type ProgressReport } from "@/lib/ui/progress";
+import { chatImages } from "@/lib/ui/gallery";
 import { nextPinned } from "@/lib/ui/scroll";
 import {
   addMessage,
@@ -35,6 +37,7 @@ import {
   deleteMessagesFrom,
   messagesUpTo,
   removeGeneration,
+  removeImage,
   saveGeneration,
   titleFrom,
   updateChat,
@@ -349,28 +352,28 @@ export function ChatView({
       messageCreatedAt: message.createdAt,
       generationId,
       label: t("queue.jobScene", { text: titleFrom(message.content) }),
+      sharedGpu: image.unloadOllamaBeforeImage,
       describeError,
-      run: async ({ signal, setPhase, setProgress }) => {
-        setPhase("describing");
-        const upTo = (await messagesUpTo(chatId, message.id)) ?? removedMessage();
-
-        const describe = async () => {
-          try {
-            const text = await describeScene({
-              baseUrl,
-              model: sceneModel,
-              scene,
-              chatSystemPrompt,
-              upTo,
-              strings,
-              signal,
-            });
-            if (!text) throw new Error(emptyError);
-            return text;
-          } finally {
-            await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
-          }
-        };
+      run: async ({ signal, setPhase, setProgress, lane }) => {
+        const describe = () =>
+          lane("text", async () => {
+            const upTo = (await messagesUpTo(chatId, message.id)) ?? removedMessage();
+            try {
+              const text = await describeScene({
+                baseUrl,
+                model: sceneModel,
+                scene,
+                chatSystemPrompt,
+                upTo,
+                strings,
+                signal,
+              });
+              if (!text) throw new Error(emptyError);
+              return text;
+            } finally {
+              await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
+            }
+          });
 
         let description = await describe();
 
@@ -379,14 +382,15 @@ export function ChatView({
           description = await reviewPrompt(description, describe, signal);
         }
 
-        setPhase("drawing");
-        await drawAndStore(imageForPrompt(), description, signal, setProgress, (images) =>
-          saveGeneration(message.id, {
-            id: generationId,
-            prompt: description,
-            images,
-            createdAt: Date.now(),
-          }),
+        await lane("image", () =>
+          drawAndStore(imageForPrompt(), description, signal, setProgress, (images) =>
+            saveGeneration(message.id, {
+              id: generationId,
+              prompt: description,
+              images,
+              createdAt: Date.now(),
+            }),
+          ),
         );
       },
     });
@@ -401,20 +405,21 @@ export function ChatView({
       messageCreatedAt: message.createdAt,
       generationId,
       label: t("queue.jobImage", { text: titleFrom(message.content) }),
+      sharedGpu: image.unloadOllamaBeforeImage,
       describeError,
-      run: async ({ signal, setPhase, setProgress }) => {
-        setPhase("drawing");
-        const current = (await db.messages.get(message.id)) ?? removedMessage();
-        await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [chatModel, scene.model]);
-        await drawAndStore(image, current.content, signal, setProgress, (images) =>
-          saveGeneration(message.id, {
-            id: generationId,
-            prompt: current.content,
-            images,
-            createdAt: Date.now(),
-          }),
-        );
-      },
+      run: ({ signal, setProgress, lane }) =>
+        lane("image", async () => {
+          const current = (await db.messages.get(message.id)) ?? removedMessage();
+          await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [chatModel, scene.model]);
+          await drawAndStore(image, current.content, signal, setProgress, (images) =>
+            saveGeneration(message.id, {
+              id: generationId,
+              prompt: current.content,
+              images,
+              createdAt: Date.now(),
+            }),
+          );
+        }),
     });
   };
 
@@ -482,6 +487,13 @@ export function ChatView({
     await removeGeneration(message.id, generationId);
   };
 
+  const handleRemoveOneImage = async (message: Message, index: number, generationId?: string) => {
+    if (!window.confirm(t("chat.removeOneImageConfirm"))) return;
+    const removed = await removeImage(message.id, index, generationId);
+    if (removed === "generation") imageJobs.cancelWhere((job) => job.generationId === generationId);
+    if (removed === "message") imageJobs.cancelWhere((job) => job.messageId === message.id);
+  };
+
   const handleRevert = async (message: Message) => {
     const index = messages.findIndex((m) => m.id === message.id);
     const next = messages[index + 1];
@@ -526,6 +538,7 @@ export function ChatView({
       : image.comfyui.width / image.comfyui.height;
 
   return (
+    <ImageGallery images={chatImages(messages)}>
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <ChatHeader chat={chat} models={models} />
 
@@ -580,6 +593,9 @@ export function ChatView({
                   : undefined
               }
               onRemoveImage={(generationId) => handleRemoveImage(message, generationId)}
+              onRemoveOneImage={(index, generationId) =>
+                handleRemoveOneImage(message, index, generationId)
+              }
               onDelete={
                 !busy && message.role === "assistant"
                   ? () => handleDelete(message)
@@ -654,5 +670,6 @@ export function ChatView({
 
       {pendingReview && <SceneReviewDialog key={pendingReview.id} request={pendingReview} />}
     </div>
+    </ImageGallery>
   );
 }

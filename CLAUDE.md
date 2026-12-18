@@ -40,8 +40,8 @@ What is covered, and why it is worth covering:
   makes them worth pinning.
 - `ollama/context.test.ts` — the `/api/ps` → `/api/show` fallback in `getContextWindow`, including
   the first source *throwing* rather than returning nothing. That case was a real bug once.
-- `db/database.test.ts` — `deleteMessagesFrom` and `deleteChat` over `fake-indexeddb`, since they are the
-  only code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
+- `db/database.test.ts` — `deleteMessagesFrom`, `deleteChat` and `removeImage` over `fake-indexeddb`,
+  since they are the code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
   deterministic; do not fake the timers themselves or Dexie hangs.
 - `storage/store.test.ts` — the two invariants that break React rather than show a wrong value:
   `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults; plus
@@ -55,6 +55,8 @@ What is covered, and why it is worth covering:
 - `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
   the component precisely so it could be tested): token accounting, division-by-zero guards, and
   locale-dependent formatting.
+- `ui/gallery.test.ts` — the order the viewer steps through (own images, then generations, across
+  messages) and the stop at both ends.
 - `comfyui/client.test.ts` — `generateImages` against a fake `fetch` and a `FakeWebSocket`
   (`comfyui/fakeSocket.ts`): events arriving before the answer to `POST /prompt`, progress, errors,
   abort, and the fall back to polling when the socket never opens or drops. The socket is the part
@@ -75,8 +77,10 @@ What is covered, and why it is worth covering:
   and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
   complementary prompt and batch size.
-- `image/jobs.test.ts` — the job queue behind asynchronous generation: one job at a time, a
-  cancelled running job still holding the queue until it stops, notices, and the stable snapshot.
+- `image/jobs.test.ts` — the job queue behind asynchronous generation: one job at a time on a
+  shared GPU, a cancelled running job still holding its lanes until it stops, the next description
+  running while the previous image draws, the lookahead, review holding no lane, mixed modes,
+  notices, and the stable snapshot.
 
 `deleteMessagesFrom` cuts on `createdAt`, and its range is inclusive at the lower bound, so messages
 sharing a timestamp are deleted together. Real turns are seconds apart, so this only shows up in
@@ -163,7 +167,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
 | `storage/` | `store.ts`, the IndexedDB + `useSyncExternalStore` factory, `useStoresReady.ts`, `uuid.ts` (`newId`) and `erase.ts` (`eraseLocalData`) |
 | `backup/` | `backup.ts`, the export and import of the whole database |
-| `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
+| `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts`, `gallery.ts` |
 
 A new file goes in the folder of its subject. Inside `src/lib/` modules import each other with
 relative paths; components and tests use the `@/lib/...` alias. A file is not named after its
@@ -444,6 +448,13 @@ not indexed, so no Dexie version bump; messages written before them have neither
   `preventDefault`, so the chat behind would scroll while zooming; the portal keeps the wheel from
   chaining into the chat's scroller. There is deliberately no click-to-close on the backdrop: the
   image fills the whole stage, so a click is almost always a drag or a pan.
+- The viewer belongs to `ImageGallery`, which wraps `ChatView` and holds every image of the chat in
+  display order (`chatImages` in `ui/gallery.ts`: a message's own `images`, then its
+  `imageGenerations`). The arrow keys and the side buttons step through them across messages and
+  stop at both ends instead of wrapping. The open image is stored as an **index**, not a `Blob`:
+  `useLiveQuery` hands back new `Blob` objects on every requery (a job finishing elsewhere in the
+  chat), so a stored reference would stop matching and close the viewer. The viewer is keyed by
+  the index, so each image starts fitted.
 - A scene image's description (its `content`) is hidden behind a `Collapsible`, the same
   closed-by-default block the reasoning uses, so what was sent to Forge is one click away without
   crowding the picture. `Collapsible` owns its open state; the bubble no longer does.
@@ -501,7 +512,8 @@ not indexed, so no Dexie version bump; messages written before them have neither
   stop. Because the approved text already carries the complement, the image is drawn with
   `complementaryPrompt` blanked, so the user's edits are literal; `withComplement` also skips a
   complement the prompt already ends with, so regenerating a stored description does not repeat it.
-  In async mode the job sits in the `reviewing` phase and holds the queue until answered. The
+  In async mode the job sits in the `reviewing` phase until answered; it holds the whole queue only
+  on a shared GPU (see Asynchronous generation), otherwise it holds no lane. The
   composer's plain image prompt is not reviewed, only scene descriptions.
 - `settings/appSettings.ts` normalizes nested groups (`image`, `scene`) field by field on read, so a
   field added later is filled from the defaults instead of the whole saved group being replaced. It
@@ -645,9 +657,26 @@ On, an image is **attached** instead:
   `useSyncExternalStore`), never a flag in the database, so a reload cannot leave a row stuck on
   "generating": an `imageOnly` message with no picture and no job shows the prompt and a generate
   button.
-- Jobs run **one at a time** in the order queued, since Forge and ComfyUI handle one at a time and
-  the GPU is shared. Cancelling a running job aborts it and removes it from the list at once, but the
-  next job waits until it has stopped. Each job has its own `AbortController`, so Stop in the composer
+- A job's two steps run in **lanes**: `text` (the Ollama description) and `image` (the generator).
+  Each lane has one holder at a time, granted in the order asked, and a job calls
+  `lane(name, task)` around each step, which also sets the `describing`/`drawing` phase. That is
+  what lets the next scene be described while the previous image draws — the description used to
+  sit idle behind the whole previous job. A prompt job only uses `image`.
+- **Shared GPU** (`JobSpec.sharedGpu`, taken from `unloadOllamaBeforeImage` when queued): the job
+  holds both lanes for its whole run, review included, so jobs run one at a time exactly as before.
+  Describing while drawing only pays off when Ollama and the generator do not share VRAM (the
+  owner's setup: Ollama on a Mac, ComfyUI on the PC's GPU); on one GPU it would reload the chat
+  model on top of the image model. Lanes are granted atomically and a blocked waiter reserves its
+  lanes for later ones, so jobs of both modes can be mixed (the setting toggled with a full queue)
+  without deadlock.
+- **Lookahead** (`createJobQueue({ lookahead })`, 1): a job's first description waits while that
+  many described jobs are waiting for the generator. A description runs from the messages as they
+  are when it runs, so describing far ahead would make an edit made meanwhile be ignored; one ahead
+  already hides the description behind the drawing. A job in review does not count, and a
+  re-description asked from the review dialog is not limited (it still waits for `text`). The
+  `waiting` phase is a described job waiting for `image`.
+- Cancelling a running job aborts it and removes it from the list at once, but a lane it holds is
+  only freed once it has stopped. Each job has its own `AbortController`, so Stop in the composer
   only concerns the chat stream, and leaving the chat does not abort a job (`ChatView` unmount only
   aborts the stream).
 - A job reads what it needs **when it runs**, from the database: the scene description is made from
@@ -670,6 +699,12 @@ On, an image is **attached** instead:
   around each bubble) and flashes a ring on it; a message deleted meanwhile is simply not found.
 - Regenerating a generation is only offered while the setting is on, because it needs the queue;
   removing one is always available. An old-style image answer keeps its old buttons in both modes.
+- A single image of a batch is removed with the trash button on the image itself, shown only when
+  the group holds more than one (otherwise the group's or the message's own delete already does
+  it). `removeImage` cuts by **index** inside one `rw` transaction, because the `Blob` objects are
+  new on every read and cannot be matched by identity. Removing the last image takes its container
+  with it — the generation, or the old-style image answer, which would otherwise render as an
+  empty text answer — and the jobs tied to what disappeared are cancelled, like the group delete.
 - Not verified against a real Forge or ComfyUI from the app: covered by the unit tests only.
 
 ### Icons

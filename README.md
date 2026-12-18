@@ -21,7 +21,8 @@ machine's own IndexedDB.
 - **[Image generation](#image-generation)** through a Forge or a ComfyUI server: an image button next
   to send turns the typed text into one or several pictures, and every text answer has a button that
   asks a model to describe the current scene and draws it
-- Click an image to open it full screen: the mouse wheel zooms, drag moves it
+- Click an image to open it full screen: the mouse wheel zooms, drag moves it, the arrow keys go
+  through the chat's images
 - English and Brazilian Portuguese, switchable in settings
 
 ## Language
@@ -277,19 +278,24 @@ generation still works, only without the percentage.
   generator. It is kept under a collapsed **Scene description** block below the picture. With **Review
   description** on (off by default), the full prompt, complement included, is shown first, and you
   can edit it, have the model describe the scene again, or cancel; the image is only generated once
-  you approve. While the review is open, the queue waits.
+  you approve. While the review is open, the queue waits, unless the descriptions and the images run
+  side by side (see below).
 - **Asynchronous generation** (off by default, see the settings below). Off, the chat is blocked until
   the image comes back, and a scene image is a new message at the end of the chat. On, the chat stays
   free: a scene image is attached to the answer it was made from, and an image from the image button
   becomes a message at the place where it was asked, with a placeholder until the picture arrives.
   Each picture has its own *generate again* (a scene is described again from the message as it is
-  now, so an edited answer gives a new description) and *remove* buttons. Jobs run one at a time, and
-  the **queue** button next to the chat title lists what is running and waiting, removes a job,
+  now, so an edited answer gives a new description) and *remove* buttons. With *Unload Ollama model
+  when generating an image* on, jobs run one at a time. With it off (Ollama on another machine, or
+  memory for both models), the next scene is described while the previous image is drawn, one
+  description ahead at most. The **queue** button next to the chat title lists what is running and waiting, removes a job,
   shows a notice when one finishes or fails, and clicking a job or a notice scrolls to its message. Reloading the page drops the jobs that were running.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
-  it, double-click resets and Esc closes. The download button appears on hover.
+  it, double-click resets and Esc closes. The left and right arrow keys (or the buttons at the sides)
+  move to the previous or next image of the chat. The download button appears on hover, and in a
+  batch of several images so does a trash button that removes that image alone.
 
 ### Settings
 

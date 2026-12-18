@@ -174,6 +174,43 @@ export async function removeGeneration(messageId: string, generationId: string) 
   });
 }
 
+export type RemovedImage = "image" | "generation" | "message";
+
+export async function removeImage(
+  messageId: string,
+  index: number,
+  generationId?: string,
+): Promise<RemovedImage | null> {
+  return db.transaction("rw", db.messages, async () => {
+    const message = await db.messages.get(messageId);
+    if (!message) return null;
+
+    if (generationId === undefined) {
+      const images = message.images ?? [];
+      if (index < 0 || index >= images.length) return null;
+      const rest = images.filter((_, i) => i !== index);
+      if (rest.length === 0) {
+        await db.messages.delete(messageId);
+        return "message";
+      }
+      await db.messages.update(messageId, { images: rest });
+      return "image";
+    }
+
+    const generations = message.imageGenerations ?? [];
+    const generation = generations.find((g) => g.id === generationId);
+    if (!generation || index < 0 || index >= generation.images.length) return null;
+    const rest = generation.images.filter((_, i) => i !== index);
+    await db.messages.update(messageId, {
+      imageGenerations:
+        rest.length === 0
+          ? generations.filter((g) => g.id !== generationId)
+          : generations.map((g) => (g.id === generationId ? { ...g, images: rest } : g)),
+    });
+    return rest.length === 0 ? "generation" : "image";
+  });
+}
+
 export async function deleteMessagesFrom(chatId: string, createdAt: number) {
   await db.messages
     .where("[chatId+createdAt]")
