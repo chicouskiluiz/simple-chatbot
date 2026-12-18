@@ -277,14 +277,17 @@ generation still works, only without the percentage.
   generator. It is kept under a collapsed **Scene description** block below the picture. With **Review
   description** on (off by default), the full prompt, complement included, is shown first, and you
   can edit it, have the model describe the scene again, or cancel; the image is only generated once
-  you approve. While the review is open, the queue waits.
+  you approve. While the review is open, the queue waits, unless the descriptions and the images run
+  side by side (see below).
 - **Asynchronous generation** (off by default, see the settings below). Off, the chat is blocked until
   the image comes back, and a scene image is a new message at the end of the chat. On, the chat stays
   free: a scene image is attached to the answer it was made from, and an image from the image button
   becomes a message at the place where it was asked, with a placeholder until the picture arrives.
   Each picture has its own *generate again* (a scene is described again from the message as it is
-  now, so an edited answer gives a new description) and *remove* buttons. Jobs run one at a time, and
-  the **queue** button next to the chat title lists what is running and waiting, removes a job,
+  now, so an edited answer gives a new description) and *remove* buttons. With *Unload Ollama model
+  when generating an image* on, jobs run one at a time. With it off (Ollama on another machine, or
+  memory for both models), the next scene is described while the previous image is drawn, one
+  description ahead at most. The **queue** button next to the chat title lists what is running and waiting, removes a job,
   shows a notice when one finishes or fails, and clicking a job or a notice scrolls to its message. Reloading the page drops the jobs that were running.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.

@@ -3,7 +3,7 @@
 import { AlertCircle, CheckCircle2, ListTodo, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/translate";
-import { imageJobs, useImageJobs } from "@/lib/image/jobs";
+import { imageJobs, isPendingPhase, useImageJobs } from "@/lib/image/jobs";
 import { jumpToMessage } from "@/lib/ui/jumpToMessage";
 import { useJobText } from "./ImageJobStatus";
 
@@ -76,7 +76,7 @@ export function ImageQueue({ chatId }: { chatId: string }) {
               <li key={job.id} className="flex items-start gap-2 text-sm">
                 <Loader2
                   size={14}
-                  className={`mt-0.5 shrink-0 text-zinc-500 ${job.phase === "queued" ? "" : "animate-spin"}`}
+                  className={`mt-0.5 shrink-0 text-zinc-500 ${isPendingPhase(job.phase) ? "" : "animate-spin"}`}
                 />
                 <button
                   type="button"

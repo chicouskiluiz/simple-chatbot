@@ -178,6 +178,7 @@ export const en: Messages = {
   "queue.queued": "Queued",
   "queue.describing": "Describing the scene…",
   "queue.reviewing": "Waiting for your review…",
+  "queue.waiting": "Description ready, waiting for the generator…",
   "queue.drawing": "Generating image…",
   "queue.remove": "Remove from queue",
   "queue.done": "Image ready",

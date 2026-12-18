@@ -176,6 +176,7 @@ export const pt = {
   "queue.queued": "Na fila",
   "queue.describing": "Descrevendo a cena…",
   "queue.reviewing": "Aguardando sua revisão…",
+  "queue.waiting": "Descrição pronta, aguardando o gerador…",
   "queue.drawing": "Gerando imagem…",
   "queue.remove": "Remover da fila",
   "queue.done": "Imagem pronta",

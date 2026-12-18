@@ -349,28 +349,28 @@ export function ChatView({
       messageCreatedAt: message.createdAt,
       generationId,
       label: t("queue.jobScene", { text: titleFrom(message.content) }),
+      sharedGpu: image.unloadOllamaBeforeImage,
       describeError,
-      run: async ({ signal, setPhase, setProgress }) => {
-        setPhase("describing");
-        const upTo = (await messagesUpTo(chatId, message.id)) ?? removedMessage();
-
-        const describe = async () => {
-          try {
-            const text = await describeScene({
-              baseUrl,
-              model: sceneModel,
-              scene,
-              chatSystemPrompt,
-              upTo,
-              strings,
-              signal,
-            });
-            if (!text) throw new Error(emptyError);
-            return text;
-          } finally {
-            await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
-          }
-        };
+      run: async ({ signal, setPhase, setProgress, lane }) => {
+        const describe = () =>
+          lane("text", async () => {
+            const upTo = (await messagesUpTo(chatId, message.id)) ?? removedMessage();
+            try {
+              const text = await describeScene({
+                baseUrl,
+                model: sceneModel,
+                scene,
+                chatSystemPrompt,
+                upTo,
+                strings,
+                signal,
+              });
+              if (!text) throw new Error(emptyError);
+              return text;
+            } finally {
+              await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [sceneModel, chatModel]);
+            }
+          });
 
         let description = await describe();
 
@@ -379,14 +379,15 @@ export function ChatView({
           description = await reviewPrompt(description, describe, signal);
         }
 
-        setPhase("drawing");
-        await drawAndStore(imageForPrompt(), description, signal, setProgress, (images) =>
-          saveGeneration(message.id, {
-            id: generationId,
-            prompt: description,
-            images,
-            createdAt: Date.now(),
-          }),
+        await lane("image", () =>
+          drawAndStore(imageForPrompt(), description, signal, setProgress, (images) =>
+            saveGeneration(message.id, {
+              id: generationId,
+              prompt: description,
+              images,
+              createdAt: Date.now(),
+            }),
+          ),
         );
       },
     });
@@ -401,20 +402,21 @@ export function ChatView({
       messageCreatedAt: message.createdAt,
       generationId,
       label: t("queue.jobImage", { text: titleFrom(message.content) }),
+      sharedGpu: image.unloadOllamaBeforeImage,
       describeError,
-      run: async ({ signal, setPhase, setProgress }) => {
-        setPhase("drawing");
-        const current = (await db.messages.get(message.id)) ?? removedMessage();
-        await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [chatModel, scene.model]);
-        await drawAndStore(image, current.content, signal, setProgress, (images) =>
-          saveGeneration(message.id, {
-            id: generationId,
-            prompt: current.content,
-            images,
-            createdAt: Date.now(),
-          }),
-        );
-      },
+      run: ({ signal, setProgress, lane }) =>
+        lane("image", async () => {
+          const current = (await db.messages.get(message.id)) ?? removedMessage();
+          await unloadModels(baseUrl, image.unloadOllamaBeforeImage, [chatModel, scene.model]);
+          await drawAndStore(image, current.content, signal, setProgress, (images) =>
+            saveGeneration(message.id, {
+              id: generationId,
+              prompt: current.content,
+              images,
+              createdAt: Date.now(),
+            }),
+          );
+        }),
     });
   };
 
