@@ -24,7 +24,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  baseUrl: "http://192.168.1.4:11434",
+  baseUrl: "http://localhost:11434",
   image: DEFAULT_IMAGE_SETTINGS,
   scene: DEFAULT_SCENE_SETTINGS,
   defaultModel: "",

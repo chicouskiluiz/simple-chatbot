@@ -52,7 +52,7 @@ npm run dev
 Open <http://localhost:3000>. Everything global lives behind the settings button at the bottom of
 the sidebar, in three sections: **chat** (language, Ollama address, default model, default system
 prompt), **image generation** (the generator, its address and parameters) and **scene description**. The default
-Ollama address is `http://192.168.1.4:11434`.
+Ollama address is `http://localhost:11434`.
 
 To produce the static build (the `out/` folder can be served by any file server):
 
@@ -101,7 +101,7 @@ src/
 │  ├─ settings/  global, image and scene description settings
 │  ├─ i18n/      translations (locales/), the locale hook and error messages
 │  ├─ backup/    export and import of everything the app stores
-│  ├─ storage/   the IndexedDB store behind settings and locale
+│  ├─ storage/   the IndexedDB store behind settings and locale, and the erase of local data
 │  └─ ui/        pure helpers behind components: scroll, stats, zoom
 └─ __tests__/lib/   the tests, mirroring src/lib/
 ```
@@ -319,6 +319,11 @@ Clearing the site data wipes everything, so use **Settings → Backup** to expor
 images, profiles and settings) to one JSON file and import it again later or on another machine.
 Importing replaces everything that exists in the browser, after a confirmation, and reloads the
 page.
+
+**Settings → Erase local data**, the last section, does that wipe from inside the app: after a
+confirmation it deletes every IndexedDB database of the page, `localStorage`, `sessionStorage`, the
+cookies, the Cache Storage and any service worker, then reloads the page. It cannot be undone, so
+export a backup first if you want to keep anything.
 
 ## License
 

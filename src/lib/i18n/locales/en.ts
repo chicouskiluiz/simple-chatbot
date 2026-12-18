@@ -229,6 +229,14 @@ export const en: Messages = {
   "backup.errUnsupportedVersion": "unsupported format version",
   "backup.errNewerDatabase": "backup from a newer version of the app",
   "backup.errBadTable": "tables in an invalid format",
+  "settings.sectionErase": "Erase local data",
+  "erase.hint":
+    "Deletes everything the app keeps in this browser: chats, messages, images, profiles, settings and cookies. It cannot be undone; export a backup first if you want to keep anything.",
+  "erase.button": "Erase local data",
+  "erase.erasing": "Erasing...",
+  "erase.confirm":
+    "This deletes every chat, profile, setting and any other data saved in this browser, and cannot be undone. Continue?",
+  "erase.failed": "Could not erase the data: {reason}.",
   "scene.modelLabel": "Description model",
   "scene.modelFromChat": "Use the chat's model",
   "scene.promptLabel": "Description prompt",
