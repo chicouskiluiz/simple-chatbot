@@ -176,6 +176,8 @@ export const en: Messages = {
   "chat.regenerateImage": "Generate this image again",
   "chat.removeImage": "Remove these images",
   "chat.removeImageConfirm": "Remove these images?",
+  "chat.removeOneImage": "Remove this image",
+  "chat.removeOneImageConfirm": "Remove this image? The others in the group stay.",
   "chat.scrollToLatest": "Jump to the latest message",
   "queue.title": "Image queue",
   "queue.empty": "No image in progress or queued.",

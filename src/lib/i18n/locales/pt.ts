@@ -174,6 +174,8 @@ export const pt = {
   "chat.regenerateImage": "Gerar esta imagem de novo",
   "chat.removeImage": "Remover estas imagens",
   "chat.removeImageConfirm": "Remover estas imagens?",
+  "chat.removeOneImage": "Remover esta imagem",
+  "chat.removeOneImageConfirm": "Remover esta imagem? As outras do grupo continuam.",
   "chat.scrollToLatest": "Ir para a mensagem mais recente",
   "queue.title": "Fila de imagens",
   "queue.empty": "Nenhuma imagem em andamento ou na fila.",

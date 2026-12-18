@@ -9,6 +9,7 @@ import {
   deleteMessagesFrom,
   messagesUpTo,
   removeGeneration,
+  removeImage,
   saveGeneration,
   createProfile,
   deleteProfile,
@@ -496,5 +497,57 @@ describe("image generations", () => {
 
     await deleteMessage(a.id);
     expect(await messagesUpTo(chat.id, a.id)).toBeNull();
+  });
+});
+
+describe("removeImage", () => {
+  const png = (name: string) => new Blob([name], { type: "image/png" });
+  const texts = async (blobs: Blob[] | undefined) => Promise.all((blobs ?? []).map((b) => b.text()));
+
+  it("removes one image of a generation and keeps the rest in order", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+    await saveGeneration(message.id, { id: "g1", prompt: "p", images: [png("a"), png("b"), png("c")], createdAt: 1 });
+    await saveGeneration(message.id, { id: "g2", prompt: "q", images: [png("d")], createdAt: 2 });
+
+    expect(await removeImage(message.id, 1, "g1")).toBe("image");
+
+    const stored = await db.messages.get(message.id);
+    expect(await texts(stored?.imageGenerations?.[0].images)).toEqual(["a", "c"]);
+    expect(stored?.imageGenerations?.[0].prompt).toBe("p");
+    expect(await texts(stored?.imageGenerations?.[1].images)).toEqual(["d"]);
+  });
+
+  it("drops the generation when its last image goes", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "text");
+    await saveGeneration(message.id, { id: "g1", prompt: "p", images: [png("a")], createdAt: 1 });
+
+    expect(await removeImage(message.id, 0, "g1")).toBe("generation");
+
+    const stored = await db.messages.get(message.id);
+    expect(stored?.imageGenerations).toEqual([]);
+    expect(stored?.content).toBe("text");
+  });
+
+  it("removes one image of an image answer, and the answer with its last image", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "", { images: [png("a"), png("b")] });
+
+    expect(await removeImage(message.id, 0)).toBe("image");
+    expect(await texts((await db.messages.get(message.id))?.images)).toEqual(["b"]);
+
+    expect(await removeImage(message.id, 0)).toBe("message");
+    expect(await db.messages.get(message.id)).toBeUndefined();
+  });
+
+  it("changes nothing for an index, generation or message that does not exist", async () => {
+    const chat = await createChat("m", "");
+    const message = await addMessage(chat.id, "assistant", "", { images: [png("a")] });
+
+    expect(await removeImage(message.id, 3)).toBeNull();
+    expect(await removeImage(message.id, 0, "missing")).toBeNull();
+    expect(await removeImage("missing", 0)).toBeNull();
+    expect(await texts((await db.messages.get(message.id))?.images)).toEqual(["a"]);
   });
 });

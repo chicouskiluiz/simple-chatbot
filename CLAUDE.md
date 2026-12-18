@@ -40,8 +40,8 @@ What is covered, and why it is worth covering:
   makes them worth pinning.
 - `ollama/context.test.ts` — the `/api/ps` → `/api/show` fallback in `getContextWindow`, including
   the first source *throwing* rather than returning nothing. That case was a real bug once.
-- `db/database.test.ts` — `deleteMessagesFrom` and `deleteChat` over `fake-indexeddb`, since they are the
-  only code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
+- `db/database.test.ts` — `deleteMessagesFrom`, `deleteChat` and `removeImage` over `fake-indexeddb`,
+  since they are the code that destroys user data. `vi.useFakeTimers({ toFake: ["Date"] })` keeps `createdAt`
   deterministic; do not fake the timers themselves or Dexie hangs.
 - `storage/store.test.ts` — the two invariants that break React rather than show a wrong value:
   `getSnapshot` returning a stable reference, and `getServerSnapshot` staying on the defaults; plus
@@ -699,6 +699,12 @@ On, an image is **attached** instead:
   around each bubble) and flashes a ring on it; a message deleted meanwhile is simply not found.
 - Regenerating a generation is only offered while the setting is on, because it needs the queue;
   removing one is always available. An old-style image answer keeps its old buttons in both modes.
+- A single image of a batch is removed with the trash button on the image itself, shown only when
+  the group holds more than one (otherwise the group's or the message's own delete already does
+  it). `removeImage` cuts by **index** inside one `rw` transaction, because the `Blob` objects are
+  new on every read and cannot be matched by identity. Removing the last image takes its container
+  with it — the generation, or the old-style image answer, which would otherwise render as an
+  empty text answer — and the jobs tied to what disappeared are cancelled, like the group delete.
 - Not verified against a real Forge or ComfyUI from the app: covered by the unit tests only.
 
 ### Icons

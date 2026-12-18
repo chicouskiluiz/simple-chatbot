@@ -37,6 +37,7 @@ import {
   deleteMessagesFrom,
   messagesUpTo,
   removeGeneration,
+  removeImage,
   saveGeneration,
   titleFrom,
   updateChat,
@@ -486,6 +487,13 @@ export function ChatView({
     await removeGeneration(message.id, generationId);
   };
 
+  const handleRemoveOneImage = async (message: Message, index: number, generationId?: string) => {
+    if (!window.confirm(t("chat.removeOneImageConfirm"))) return;
+    const removed = await removeImage(message.id, index, generationId);
+    if (removed === "generation") imageJobs.cancelWhere((job) => job.generationId === generationId);
+    if (removed === "message") imageJobs.cancelWhere((job) => job.messageId === message.id);
+  };
+
   const handleRevert = async (message: Message) => {
     const index = messages.findIndex((m) => m.id === message.id);
     const next = messages[index + 1];
@@ -585,6 +593,9 @@ export function ChatView({
                   : undefined
               }
               onRemoveImage={(generationId) => handleRemoveImage(message, generationId)}
+              onRemoveOneImage={(index, generationId) =>
+                handleRemoveOneImage(message, index, generationId)
+              }
               onDelete={
                 !busy && message.role === "assistant"
                   ? () => handleDelete(message)

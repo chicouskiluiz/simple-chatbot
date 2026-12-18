@@ -294,7 +294,8 @@ generation still works, only without the percentage.
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
   it, double-click resets and Esc closes. The left and right arrow keys (or the buttons at the sides)
-  move to the previous or next image of the chat. The download button appears on hover.
+  move to the previous or next image of the chat. The download button appears on hover, and in a
+  batch of several images so does a trash button that removes that image alone.
 
 ### Settings
 

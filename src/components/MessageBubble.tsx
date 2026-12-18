@@ -34,6 +34,7 @@ interface MessageBubbleProps {
   placeholderRatio?: number;
   onRegenerateImage?: (generationId?: string) => void;
   onRemoveImage?: (generationId: string) => void;
+  onRemoveOneImage?: (index: number, generationId?: string) => void;
 }
 
 const ACTION_CLASS =
@@ -54,6 +55,7 @@ export function MessageBubble({
   placeholderRatio = 1,
   onRegenerateImage,
   onRemoveImage,
+  onRemoveOneImage,
 }: MessageBubbleProps) {
   const t = useT();
   const [editing, setEditing] = useState(false);
@@ -129,13 +131,21 @@ export function MessageBubble({
         <Collapsible label={t("chat.thinking")}>{message.thinking}</Collapsible>
       )}
 
-      {message.images && message.images.length > 0 && <MessageImages images={message.images} />}
+      {message.images && message.images.length > 0 && (
+        <MessageImages
+          images={message.images}
+          onRemove={onRemoveOneImage && ((index) => onRemoveOneImage(index))}
+        />
+      )}
 
       {generations.map((generation) => {
         const job = jobs.find((j) => j.generationId === generation.id);
         return (
           <div key={generation.id} className="flex flex-col gap-2">
-            <MessageImages images={generation.images} />
+            <MessageImages
+              images={generation.images}
+              onRemove={onRemoveOneImage && ((index) => onRemoveOneImage(index, generation.id))}
+            />
             {generation.prompt && (
               <Collapsible label={t("chat.sceneDescription")}>{generation.prompt}</Collapsible>
             )}
