@@ -52,6 +52,15 @@ describe("createProgressTracker", () => {
 
     expect(createProgressTracker()(2, 30, 99_000).etaSeconds).toBeNull();
   });
+
+  it("takes a new baseline when a second sampler starts counting from the beginning", () => {
+    const track = createProgressTracker();
+    track(1, 30, 0);
+    track(30, 30, 29_000);
+
+    expect(track(1, 10, 60_000)).toEqual({ percent: 10, etaSeconds: null });
+    expect(track(3, 10, 64_000).etaSeconds).toBe(14);
+  });
 });
 
 describe("formatEta", () => {

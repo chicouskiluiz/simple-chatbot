@@ -1,3 +1,4 @@
+import { normalizeCustomWorkflow, type CustomWorkflow } from "../comfyui/customWorkflow";
 import { CHROMA_DEFAULT_NEGATIVE } from "../comfyui/workflow";
 import {
   DEFAULT_IMAGE_PARAMS,
@@ -23,6 +24,7 @@ export interface ComfySettings {
   width: number;
   height: number;
   negativePrompt: string;
+  workflow: CustomWorkflow | null;
 }
 
 export interface ImageSettings {
@@ -52,6 +54,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
     width: 1024,
     height: 1024,
     negativePrompt: CHROMA_DEFAULT_NEGATIVE,
+    workflow: null,
   },
 };
 
@@ -62,7 +65,7 @@ export interface StoredImageSettings {
   unloadOllamaBeforeImage?: unknown;
   asyncGeneration?: unknown;
   forge?: Partial<Omit<ForgeSettings, "params">> & { params?: Partial<ImageParams> };
-  comfyui?: Partial<ComfySettings>;
+  comfyui?: Partial<Omit<ComfySettings, "workflow">> & { workflow?: unknown };
 }
 
 export interface LegacyImageSettings {
@@ -122,6 +125,7 @@ export function normalizeImageSettings(
       width: size.width,
       height: size.height,
       negativePrompt: text(stored.comfyui?.negativePrompt, defaults.comfyui.negativePrompt),
+      workflow: normalizeCustomWorkflow(stored.comfyui?.workflow),
     },
   };
 }

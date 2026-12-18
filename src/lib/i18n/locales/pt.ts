@@ -189,9 +189,11 @@ export const pt = {
     "De {min} a {max}. Várias imagens de uma vez usam mais VRAM; no ComfyUI o lote é calculado junto, então tamanhos grandes podem estourar a memória.",
   "settings.comfyUrl": "Endereço do ComfyUI",
   "settings.comfyHint":
-    "O ComfyUI precisa ter sido iniciado com --enable-cors-header para a origem desta página. O workflow é fixo (Chroma1-HD em GGUF) e exige o nó ComfyUI-GGUF.",
+    "O ComfyUI precisa ter sido iniciado com --enable-cors-header para a origem desta página.",
   "settings.comfySampling":
-    "Steps, CFG, sampler e scheduler são fixos no workflow: 30 steps, CFG 4, euler, scheduler beta com alpha e beta 0,4.",
+    "Steps, CFG, sampler e scheduler são fixos no workflow embutido: 30 steps, CFG 4, euler, scheduler beta com alpha e beta 0,4.",
+  "settings.comfySizeCustom":
+    "Só valem se estiverem mapeados no workflow carregado; senão vale o tamanho do arquivo.",
   "settings.comfyUnload": "Descarregar o ComfyUI após cada imagem",
   "settings.comfyUnloadHint":
     "Libera VRAM e RAM logo depois de gerar, mas a próxima imagem recarrega os modelos.",
@@ -199,7 +201,36 @@ export const pt = {
     "Vem preenchido com o negative do workflow do Chroma. Vazio não envia nada.",
   "settings.comfyConnected": "Conectado — ComfyUI {version}",
   "settings.comfyMissingNodes": "Faltam nós no ComfyUI: {nodes}",
-  "settings.comfyMissingFiles": "Faltam arquivos do modelo: {files}",
+  "settings.comfyMissingOptions":
+    "O ComfyUI não oferece estes valores (arquivo de modelo ausente?): {values}",
+  "comfyWorkflow.label": "Workflow",
+  "comfyWorkflow.builtin": "Chroma1-HD em GGUF (embutido, exige o nó ComfyUI-GGUF)",
+  "comfyWorkflow.untitled": "Workflow sem nome",
+  "comfyWorkflow.upload": "Carregar JSON",
+  "comfyWorkflow.useBuiltin": "Usar o embutido",
+  "comfyWorkflow.hint":
+    "Exporte no ComfyUI pelo menu Workflow → Export (API). Steps, CFG, sampler e modelos vêm do arquivo; aqui só se escolhe onde o app escreve.",
+  "comfyWorkflow.mapping": "Onde o app escreve em cada geração",
+  "comfyWorkflow.mappingHint":
+    "Os campos não mapeados ficam com o valor do arquivo. Nós SaveImage são enviados como PreviewImage, para não encher a pasta output.",
+  "comfyWorkflow.unmapped": "Não mapeado (usa o valor do arquivo)",
+  "comfyWorkflow.fieldPrompt": "Prompt",
+  "comfyWorkflow.fieldNegativePrompt": "Negative prompt",
+  "comfyWorkflow.fieldSeed": "Seed (sorteada a cada imagem)",
+  "comfyWorkflow.fieldWidth": "Largura",
+  "comfyWorkflow.fieldHeight": "Altura",
+  "comfyWorkflow.fieldBatchSize": "Imagens por geração",
+  "comfyWorkflow.output": "Imagens devolvidas",
+  "comfyWorkflow.allOutputs": "Todas as imagens do workflow",
+  "comfyWorkflow.warnPrompt": "Sem o prompt mapeado, toda imagem sai do texto que está no arquivo.",
+  "comfyWorkflow.warnSeed":
+    "Sem a seed mapeada, o ComfyUI reaproveita o resultado anterior e devolve sempre a mesma imagem.",
+  "comfyWorkflow.errNotJson": "{file} não é um JSON válido.",
+  "comfyWorkflow.errUiFormat":
+    "{file} está no formato do editor. Exporte com Workflow → Export (API).",
+  "comfyWorkflow.errNotApiFormat": "{file} não parece um workflow no formato API.",
+  "comfyWorkflow.errEmpty": "{file} não tem nenhum nó.",
+  "comfyWorkflow.errBrokenLink": "{file} tem um link para um nó que não existe: {detail}",
 
   "settings.sectionChat": "Configurações do chat",
   "settings.sectionImage": "Configurações de geração de imagem",

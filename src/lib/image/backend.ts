@@ -15,7 +15,7 @@ export interface ImageBackend {
 
 export function createImageBackend(image: ImageSettings): ImageBackend {
   if (image.backend === "comfyui") {
-    const { url, unloadAfterImage, width, height, negativePrompt } = image.comfyui;
+    const { url, unloadAfterImage, width, height, negativePrompt, workflow } = image.comfyui;
     return {
       unloadAfterImage,
       generate: (prompt, options) =>
@@ -30,6 +30,7 @@ export function createImageBackend(image: ImageSettings): ImageBackend {
             batchSize: image.batchSize,
           },
           options,
+          workflow,
         ),
       unload: () => freeMemory(url),
     };

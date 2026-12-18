@@ -93,7 +93,7 @@ src/
 ├─ lib/          everything that is not markup, one folder per subject
 │  ├─ ollama/    client for the Ollama API
 │  ├─ forge/     client for the Forge API
-│  ├─ comfyui/   client for the ComfyUI API and the fixed Chroma workflow
+│  ├─ comfyui/   client for the ComfyUI API, the built-in Chroma workflow and uploaded ones
 │  ├─ image/     the backend interface that hides Forge and ComfyUI from the UI
 │  ├─ db/        IndexedDB schema and mutations (Dexie)
 │  ├─ chat/      generation options and the rules about messages
@@ -177,8 +177,8 @@ only the image buttons fail.
 | | Forge | ComfyUI |
 |---|---|---|
 | API used | A1111-style: `/sdapi/v1/txt2img` | `/prompt`, `/ws`, `/history`, `/view` |
-| Model | Whichever checkpoint Forge has loaded, chosen in Forge | A fixed workflow: Chroma1-HD in GGUF |
-| Steps, CFG, sampler | Set in the app | Fixed in the workflow |
+| Model | Whichever checkpoint Forge has loaded, chosen in Forge | The workflow: the built-in Chroma1-HD in GGUF, or one you upload |
+| Steps, CFG, sampler | Set in the app | Taken from the workflow |
 | Progress | None | Percentage and time left, over a WebSocket |
 
 ### Forge
@@ -208,12 +208,13 @@ Flux VAE), need those selected in Forge too.
 
 ### ComfyUI
 
-The app builds a fixed workflow for Chroma1-HD, the same graph you would assemble by hand in the
-editor (GGUF model, T5 text encoder, VAE, `euler` with the beta scheduler), and queues it with
-`POST /prompt`. Nothing is imported: the graph lives in `src/lib/comfyui/workflow.ts`, and only the
-prompt, the negative prompt, the seed, the size and the batch size change from one image to the next.
+By default the app builds a built-in workflow for Chroma1-HD, the same graph you would assemble by
+hand in the editor (GGUF model, T5 text encoder, VAE, `euler` with the beta scheduler), and queues it
+with `POST /prompt`. The graph lives in `src/lib/comfyui/workflow.ts`, and only the prompt, the
+negative prompt, the seed, the size and the batch size change from one image to the next. You can
+also [upload your own workflow](#uploading-a-workflow) instead.
 
-What ComfyUI needs:
+What the built-in workflow needs:
 
 1. **CORS for this page's origin.** Start it with `--enable-cors-header http://localhost:3000`, for
    instance in the line that launches it in `run_nvidia_gpu.bat`. Without that flag ComfyUI answers
@@ -225,20 +226,47 @@ What ComfyUI needs:
    use other files, change `CHROMA_FILES` in `src/lib/comfyui/workflow.ts`.
 
 Set the ComfyUI address (default `http://127.0.0.1:8188`) and press **Test**. Besides the version, it
-checks that every node of the workflow exists and that the three files are listed, and names whatever
-is missing, which is the quickest way to find a missing custom node or a misnamed file.
+checks that every node of the workflow in use exists and that every value picked from a list (model
+files, sampler names) is one the server offers, and names whatever is missing, which is the quickest
+way to find a missing custom node or a misnamed file.
 
-The values that are fixed come from the workflow that was validated by hand: 30 steps, CFG 4,
-`euler`, the beta scheduler with alpha and beta 0.4 and flow shift 1. A new random seed is drawn for
-every generation. The result goes to a `PreviewImage` node, so ComfyUI writes it to its temp folder
-and not to `output`; the app keeps its own copy.
+The values that are fixed in the built-in workflow come from the one that was validated by hand: 30
+steps, CFG 4, `euler`, the beta scheduler with alpha and beta 0.4 and flow shift 1. A new random seed
+is drawn for every generation. The result goes to a `PreviewImage` node, so ComfyUI writes it to its
+temp folder and not to `output`; the app keeps its own copy.
+
+#### Uploading a workflow
+
+Any workflow that works in the ComfyUI editor can be used instead of the built-in one:
+
+1. In ComfyUI, open the workflow and use **Workflow → Export (API)**. The file saved by the plain
+   **Save** is in the editor's format, which the server cannot run, and the app refuses it with a
+   message saying so.
+2. In the app, under the ComfyUI address, press **Load JSON** and pick that file.
+3. Check **Where the app writes on every generation**. The app guesses which node holds the prompt,
+   the negative prompt, the seed, the width, the height and the batch size, by following the
+   sampler's `positive` and `negative` inputs back to their text and by looking for an empty latent
+   node. Correct any guess from the lists, which show every input of the right type as
+   `#id title (class) · input`. A field left as *Not mapped* keeps the value saved in the file; the
+   settings for size, batch and negative prompt then have no effect.
+4. Pick **Images returned**: the node whose pictures you want, or every image of the workflow. A
+   workflow that previews an intermediate image and saves the final one would otherwise return both.
+5. Press **Test**, then **Save**.
+
+Steps, CFG, sampler, scheduler, models and LoRAs all come from the file. Every `SaveImage` node is
+sent as a `PreviewImage`, so nothing piles up in ComfyUI's `output` folder. The workflow is stored
+with the settings, so it is part of the backup. **Use the built-in one** goes back to Chroma.
+
+Map the seed: without it, ComfyUI sees the same job every time, answers from its cache, and returns
+the same image.
 
 While an image is being generated the label shows the percentage and an estimate of the time left
 (`Generating image… 40% · ~18 s left`). The estimate comes from the pace of the steps so far, so it
 only appears after the second step and covers the sampling, not the few seconds ComfyUI then spends
-decoding the image. Stopping the generation also interrupts the job on the server. If the WebSocket
-cannot be opened, the app falls back to polling the history, and the generation still works, only
-without the percentage.
+decoding the image. In a workflow with more than one sampler (a refiner, a hires fix pass) the
+percentage starts over at each sampler. Stopping the generation also interrupts the job on the
+server. If the WebSocket cannot be opened, the app falls back to polling the history, and the
+generation still works, only without the percentage.
 
 ### Using it
 
@@ -274,7 +302,8 @@ Under *Image generation*:
 | Unload Ollama model when generating an image | On by default. Unloads the Ollama models (`keep_alive: 0`) before the image is drawn, and after the scene description when there is one. Turn it off when memory fits both models; the next chat message then skips the reload. |
 | Enable asynchronous image generation | Off by default. Keeps the chat usable while images are generated (see *Using it*). Images generated this way are attached to messages; chats made before keep their image messages as they were. |
 | Unload after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
-| Width, height | Sent with every image. Each generator keeps its own size. |
+| Workflow | ComfyUI only. The built-in Chroma1-HD workflow, or one exported with **Export (API)** and loaded here, with the mapping of where the app writes (see [Uploading a workflow](#uploading-a-workflow)). |
+| Width, height | Sent with every image. Each generator keeps its own size. With an uploaded workflow, only when they are mapped. |
 | Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |
 | Images per generation | From 1 to 8, for both generators. Several at once need more VRAM, and ComfyUI computes the batch together, so a large size with a large batch can run out of memory. |
 | Complementary prompt | Appended to the end of **every** prompt sent to either generator, typed or described. Meant for style and quality. Empty adds nothing. |

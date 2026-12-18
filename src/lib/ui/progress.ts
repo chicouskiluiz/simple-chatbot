@@ -7,10 +7,12 @@ export type ProgressTracker = (value: number, max: number, now: number) => Progr
 
 export function createProgressTracker(): ProgressTracker {
   let baseline: { value: number; at: number } | null = null;
+  let last = -Infinity;
 
   return (value, max, now) => {
     const percent = max > 0 ? Math.min(100, Math.floor((value / max) * 100)) : 0;
-    if (baseline === null) baseline = { value, at: now };
+    if (baseline === null || value < last) baseline = { value, at: now };
+    last = value;
 
     const stepsDone = value - baseline.value;
     const elapsed = now - baseline.at;

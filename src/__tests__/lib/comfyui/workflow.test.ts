@@ -5,7 +5,7 @@ import {
   CHROMA_SAMPLING,
   buildWorkflow,
   randomSeed,
-  requiredNodeClasses,
+  nodeClasses,
   type WorkflowInput,
 } from "@/lib/comfyui/workflow";
 
@@ -96,9 +96,9 @@ describe("buildWorkflow", () => {
   });
 });
 
-describe("requiredNodeClasses", () => {
+describe("nodeClasses", () => {
   it("lists every class once, including the custom GGUF loader", () => {
-    const classes = requiredNodeClasses();
+    const classes = nodeClasses(buildWorkflow(INPUT));
 
     expect(new Set(classes).size).toBe(classes.length);
     expect(classes).toEqual(

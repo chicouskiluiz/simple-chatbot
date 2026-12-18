@@ -43,6 +43,22 @@ describe("normalizeImageSettings", () => {
     expect(normalizeImageSettings({ comfyui: { negativePrompt: "" } }).comfyui.negativePrompt).toBe("");
   });
 
+  it("uses the built-in workflow until one is uploaded, and drops a stored one that is broken", () => {
+    expect(normalizeImageSettings().comfyui.workflow).toBeNull();
+    expect(normalizeImageSettings({ comfyui: { workflow: { graph: "nope" } } }).comfyui.workflow).toBeNull();
+
+    const workflow = {
+      name: "w.json",
+      graph: { "1": { class_type: "CLIPTextEncode", inputs: { text: "x" } } },
+      mapping: { prompt: { node: "1", input: "text" } },
+      output: null,
+    };
+    expect(normalizeImageSettings({ comfyui: { workflow } }).comfyui.workflow).toEqual({
+      ...workflow,
+      graph: { "1": { class_type: "CLIPTextEncode", inputs: { text: "x" }, _meta: { title: "" } } },
+    });
+  });
+
   it("only turns the ComfyUI unload on for a real true", () => {
     expect(normalizeImageSettings({ comfyui: { unloadAfterImage: true } }).comfyui.unloadAfterImage).toBe(true);
     expect(
