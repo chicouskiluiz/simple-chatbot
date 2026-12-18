@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackupSection } from "./BackupSection";
 import { EraseDataSection } from "./EraseDataSection";
 import { ChatConfigFields } from "./ChatConfigFields";
+import { ComfyWorkflowField } from "./ComfyWorkflowField";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { LOCALES, useLocale, useT, type Locale } from "@/lib/i18n/translate";
 import { inspect } from "@/lib/comfyui/client";
@@ -158,6 +159,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
   const [comfyWidth, setComfyWidth] = useState(String(image.comfyui.width));
   const [comfyHeight, setComfyHeight] = useState(String(image.comfyui.height));
   const [comfyNegative, setComfyNegative] = useState(image.comfyui.negativePrompt);
+  const [comfyWorkflow, setComfyWorkflow] = useState(image.comfyui.workflow);
 
   const [scene, setScene] = useState<SceneSettings>(settings.scene);
 
@@ -195,15 +197,17 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
   const testComfy = async () => {
     setComfyTest({ state: "testing", msg: "" });
     try {
-      const result = await inspect(comfyUrl.trim());
+      const result = await inspect(comfyUrl.trim(), comfyWorkflow);
       const connected = t("settings.comfyConnected", { version: result.version });
       const problems = [];
       if (result.missingNodes.length > 0) {
         problems.push(t("settings.comfyMissingNodes", { nodes: result.missingNodes.join(", ") }));
       }
-      if (result.missingFiles.length > 0) {
-        const files = result.missingFiles.map((f) => f.name).join(", ");
-        problems.push(t("settings.comfyMissingFiles", { files }));
+      if (result.missingOptions.length > 0) {
+        const values = result.missingOptions
+          .map(({ node, input, value }) => `#${node} ${input} = ${value}`)
+          .join(", ");
+        problems.push(t("settings.comfyMissingOptions", { values }));
       }
       setComfyTest(
         problems.length > 0
@@ -261,6 +265,7 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
           width: Number(comfyWidth),
           height: Number(comfyHeight),
           negativePrompt: comfyNegative,
+          workflow: comfyWorkflow,
         },
       }),
       scene: normalizeSceneSettings(scene),
@@ -433,6 +438,15 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                   <p className="mt-1.5 text-xs text-zinc-500">{t("settings.comfyHint")}</p>
                 </div>
 
+                <ComfyWorkflowField
+                  workflow={comfyWorkflow}
+                  fieldClass={FIELD_CLASS}
+                  onChange={(next) => {
+                    setComfyWorkflow(next);
+                    setComfyTest({ state: "idle", msg: "" });
+                  }}
+                />
+
                 <CheckboxField
                   checked={unloadComfy}
                   onChange={setUnloadComfy}
@@ -449,7 +463,9 @@ export function SettingsDialog({ settings, models, onSave, onClose }: SettingsDi
                       ["settings.imageHeight", comfyHeight, setComfyHeight, IMAGE_PARAM_LIMITS.size.multiple],
                     ]}
                   />
-                  <p className="mt-1.5 text-xs text-zinc-500">{t("settings.comfySampling")}</p>
+                  <p className="mt-1.5 text-xs text-zinc-500">
+                    {t(comfyWorkflow ? "settings.comfySizeCustom" : "settings.comfySampling")}
+                  </p>
                 </div>
               </>
             )}

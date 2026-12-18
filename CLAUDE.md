@@ -61,10 +61,16 @@ What is covered, and why it is worth covering:
   that fails silently, so it is the part worth pinning.
 - `comfyui/workflow.test.ts` — the fixed graph: every link points at a node that exists, and the few
   inputs that change per image land where the server reads them.
+- `comfyui/customWorkflow.test.ts` — the uploaded workflow: every rejection code (the editor's
+  format above all), the mapping guess on the stock SDXL graph and on the built-in Chroma one, a
+  negative that leads back to the positive text staying unmapped, `SaveImage` sent as
+  `PreviewImage`, and the stored graph left untouched. A wrong guess fails silently, as an image that
+  ignores the prompt, which is what makes it worth pinning.
 - `settings/imageSettings.test.ts` and `settings/appSettings.test.ts` — the migration of the keys
   saved before ComfyUI existed, and the field-by-field normalization of nested groups.
 - `ui/progress.test.ts` — the percentage and ETA math (`src/lib/ui/progress.ts`), pure so it needs no
-  clock: the baseline rule, the guards for a step that does not advance, and 100% only at the end.
+  clock: the baseline rule (taken again when a second sampler starts back at step 1), the guards
+  for a step that does not advance, and 100% only at the end.
 - `chat/groups.test.ts` — `groupChatsByProfile`: order inside and between groups, "no profile" last,
   and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
@@ -148,7 +154,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 |---|---|
 | `ollama/` | `client.ts`, the only code that talks to Ollama |
 | `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
-| `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history), and `workflow.ts`, the fixed Chroma graph |
+| `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history); `workflow.ts`, the built-in Chroma graph; `customWorkflow.ts`, the parsing, mapping and applying of an uploaded one |
 | `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement`; `jobs.ts`, the queue of asynchronous jobs; `draw.ts` and `scene.ts`, the generate-and-store and describe-the-scene steps both modes share |
 | `db/` | `database.ts`, the Dexie schema and every mutation |
 | `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
@@ -542,14 +548,37 @@ not indexed, so no Dexie version bump; messages written before them have neither
 
 #### ComfyUI
 
-- The workflow is **fixed in code** (`comfyui/workflow.ts`, `buildWorkflow`), not imported: the
-  graph is the Chroma1-HD GGUF workflow validated by hand in the ComfyUI editor, with the same node
-  ids (753 for the model loader, 748/749 for the prompts, 718 for the seed, and so on), so it can be
-  compared with the editor. Steps, cfg, sampler, scheduler and the model file names are constants
-  there, on purpose, because they belong to the model. The ids are strings, and links are
-  `[nodeId, outputIndex]`. Importing a workflow was considered and left out; the editor saves the
-  **UI format** (`nodes` and `links`), while `POST /prompt` takes the **API format**
-  (`id → { class_type, inputs }`), so an importer would have to convert or ask for an export.
+- The **built-in** workflow is fixed in code (`comfyui/workflow.ts`, `buildWorkflow`) and is what
+  runs while `settings.image.comfyui.workflow` is `null`, the default: the graph is the Chroma1-HD
+  GGUF workflow validated by hand in the ComfyUI editor, with the same node ids (753 for the model
+  loader, 748/749 for the prompts, 718 for the seed, and so on), so it can be compared with the
+  editor. Steps, cfg, sampler, scheduler and the model file names are constants there, on purpose,
+  because they belong to the model. The ids are strings, and links are `[nodeId, outputIndex]`.
+- An **uploaded** workflow (`comfyui/customWorkflow.ts`) must be in the **API format**
+  (`id → { class_type, inputs }`, from *Workflow → Export (API)*). The plain *Save* writes the **UI
+  format** (`nodes` and `links`, with widget values by position), which `POST /prompt` does not take;
+  converting it was ruled out as too fragile (positional widgets, hidden `control_after_generate`
+  values, reroutes, primitives, subgraphs, bypassed nodes), so `parseApiWorkflow` detects it and
+  rejects it with its own `uiFormat` code that tells the user which export to use. Errors are
+  `WorkflowFileErrorCode` values mapped to `comfyWorkflow.err*` keys, the same rule as the profile
+  import.
+- The uploaded graph is stored as is, with a **mapping**: for each per-image field (prompt,
+  negative, seed, width, height, batch size) the `{ node, input }` the app overwrites, plus the
+  `output` node whose images are returned (`null` = every image). `guessMapping` proposes it on
+  upload by following the first sampler's `positive`/`negative` links back to a text input, skipping
+  `clip`/`model`/`vae` links; a negative that leads back to the same text as the positive (Flux's
+  `ConditioningZeroOut`) is left unmapped instead of mapped to the prompt. Seed is the first `seed`
+  or `noise_seed`, size and batch the first node with numeric `width`, `height` and `batch_size`.
+  The user corrects it in `ComfyWorkflowField`. An unmapped field keeps the file's value, which is
+  why the settings for those fields then have no effect; an unmapped seed is warned about because
+  ComfyUI answers an identical job from its cache.
+- `applyWorkflow` clones the graph, writes the mapped values, and sends every `SaveImage` as a
+  `PreviewImage` with only its `images` input, for the same `output`-folder reason as below.
+  `normalizeCustomWorkflow` re-validates the stored workflow on read and drops mapping entries that
+  point at a node that is gone or at a value of the wrong type, so a hand-edited backup cannot make
+  the client write into nowhere. The workflow lives in the `settings` table, so the backup covers it
+  with no change.
+- Not verified against a real ComfyUI with an uploaded workflow: covered by the unit tests only.
 - Per image only the prompt, the negative prompt, the seed, the size and the batch size change. The
   seed is drawn by `randomSeed` (53 bits, so it is a safe integer) for every generation, because the
   editor's "randomize" is a browser-side behaviour that the server never performs.
@@ -566,13 +595,15 @@ not indexed, so no Dexie version bump; messages written before them have neither
   read. `progress` (`{ value, max, prompt_id, node }`, one per sampler step) feeds the percentage and
   the ETA, which `createProgressTracker` in `ui/progress.ts` computes: the baseline is the first
   event and not the start of the job, so the model loading time never inflates the estimate, and
-  there is no estimate until a second step arrives. The newer `progress_state` event carries the
-  same numbers for every node at once and is not used. `execution_success` (or, on older servers, `executing`
-  with `node: null`) ends the wait, `execution_error` fails with the server's message and
-  `execution_interrupted` counts as an abort. The images are then read from `/history/{id}` and
-  fetched from `/view`; the events never carry them. Binary frames (previews) are ignored. If the
-  socket cannot be opened in 3 s, errors, or drops mid-run, the client polls `/history` every second
-  instead, so the image still arrives, without the counter.
+  there is no estimate until a second step arrives. A step lower than the previous one means another
+  sampler started (refiner, hires fix in an uploaded workflow), and the baseline is taken again.
+  The newer `progress_state` event carries the same numbers for every node at once and is not
+  used. `execution_success` (or, on older servers, `executing` with `node: null`) ends the wait,
+  `execution_error` fails with the server's message and `execution_interrupted` counts as an abort.
+  The images are then read from `/history/{id}` and fetched from `/view`; the events never carry
+  them. Binary frames (previews) are ignored. If the socket cannot be opened in 3 s, errors, or
+  drops mid-run, the client polls `/history` every second instead, so the image still arrives,
+  without the counter.
 - **Abort** interrupts the job (`POST /interrupt` with the `prompt_id`) and removes it from the queue
   (`POST /queue`), because the job may be running or still pending and the client does not know
   which. Checked against the real server: after stopping at step 4, `/queue` held no running and no
@@ -581,11 +612,13 @@ not indexed, so no Dexie version bump; messages written before them have neither
   `rejected` error whose message names each node and what is wrong, which is how a missing model
   file or custom node shows up.
 - `inspect` is the pre-flight behind the **Test** button: `/system_stats` for the version, then
-  `/object_info/{class}` for every class of the workflow (an unknown class answers `{}` with status
-  200, not 404) and the option lists of the three loaders, so it names the missing nodes and files
-  before an image is queued.
-- Needs, on the ComfyUI side: the **ComfyUI-GGUF** custom node (stock ComfyUI does not list `.gguf`),
-  the GGUF in `models/unet`, the T5 in `models/text_encoders` and the VAE in `models/vae`.
+  `/object_info/{class}` for every class of the workflow in use, built-in or uploaded (an unknown
+  class answers `{}` with status 200, not 404). Every string input whose spec is a list of options
+  is checked against it, in both spec shapes (`[[...options]]` and the newer
+  `["COMBO", { options }]`), so it names the missing nodes, model files and any other unavailable
+  choice before an image is queued, with no list of loaders to maintain.
+- Needs, for the built-in workflow: the **ComfyUI-GGUF** custom node (stock ComfyUI does not list
+  `.gguf`), the GGUF in `models/unet`, the T5 in `models/text_encoders` and the VAE in `models/vae`.
 - Verified against the real ComfyUI 0.48.0 on the dev machine, from the app: the Test button
   (connected, nothing missing), a batch of two 512x512 images with the step counter going up to
   30/30, stopping at step 4, and the unload option, which took the VRAM from about 10.1 GB to about
