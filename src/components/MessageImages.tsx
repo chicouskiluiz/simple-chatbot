@@ -1,27 +1,13 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n/translate";
-import { ImageViewer } from "./ImageViewer";
+import { useBlobUrl, useOpenImage } from "./ImageGallery";
 
 function BlobImage({ blob }: { blob: Blob }) {
   const t = useT();
-  const [url, setUrl] = useState<string>();
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (!cancelled) setUrl(reader.result as string);
-    };
-    reader.readAsDataURL(blob);
-    return () => {
-      cancelled = true;
-      reader.abort();
-    };
-  }, [blob]);
+  const url = useBlobUrl(blob);
+  const openImage = useOpenImage();
 
   if (!url) return <div className="aspect-square w-full max-w-md animate-pulse rounded-xl bg-zinc-900" />;
 
@@ -29,7 +15,7 @@ function BlobImage({ blob }: { blob: Blob }) {
     <div className="group relative w-fit max-w-md">
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => openImage(blob)}
         aria-label={t("chat.imageOpen")}
         title={t("chat.imageOpen")}
         className="block cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:outline-zinc-500"
@@ -37,7 +23,6 @@ function BlobImage({ blob }: { blob: Blob }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={url} alt={t("chat.imageAlt")} className="rounded-xl border border-zinc-800" />
       </button>
-      {open && <ImageViewer url={url} alt={t("chat.imageAlt")} onClose={() => setOpen(false)} />}
       <a
         href={url}
         download="image.png"

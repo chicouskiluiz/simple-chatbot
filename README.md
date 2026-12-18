@@ -21,7 +21,8 @@ machine's own IndexedDB.
 - **[Image generation](#image-generation)** through a Forge or a ComfyUI server: an image button next
   to send turns the typed text into one or several pictures, and every text answer has a button that
   asks a model to describe the current scene and draws it
-- Click an image to open it full screen: the mouse wheel zooms, drag moves it
+- Click an image to open it full screen: the mouse wheel zooms, drag moves it, the arrow keys go
+  through the chat's images
 - English and Brazilian Portuguese, switchable in settings
 
 ## Language
@@ -292,7 +293,8 @@ generation still works, only without the percentage.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
-  it, double-click resets and Esc closes. The download button appears on hover.
+  it, double-click resets and Esc closes. The left and right arrow keys (or the buttons at the sides)
+  move to the previous or next image of the chat. The download button appears on hover.
 
 ### Settings
 

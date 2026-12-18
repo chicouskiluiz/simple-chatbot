@@ -55,6 +55,8 @@ What is covered, and why it is worth covering:
 - `ui/stats.test.ts` — `src/lib/ui/stats.ts` holds the pure math behind the stats tooltip (extracted from
   the component precisely so it could be tested): token accounting, division-by-zero guards, and
   locale-dependent formatting.
+- `ui/gallery.test.ts` — the order the viewer steps through (own images, then generations, across
+  messages) and the stop at both ends.
 - `comfyui/client.test.ts` — `generateImages` against a fake `fetch` and a `FakeWebSocket`
   (`comfyui/fakeSocket.ts`): events arriving before the answer to `POST /prompt`, progress, errors,
   abort, and the fall back to polling when the socket never opens or drops. The socket is the part
@@ -165,7 +167,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `i18n/` | `translate.ts` (locale and `useT`), `errors.ts` (`useDescribeError`) and `locales/` |
 | `storage/` | `store.ts`, the IndexedDB + `useSyncExternalStore` factory, `useStoresReady.ts`, `uuid.ts` (`newId`) and `erase.ts` (`eraseLocalData`) |
 | `backup/` | `backup.ts`, the export and import of the whole database |
-| `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts` |
+| `ui/` | pure helpers behind components: `scroll.ts`, `stats.ts`, `zoom.ts`, `gallery.ts` |
 
 A new file goes in the folder of its subject. Inside `src/lib/` modules import each other with
 relative paths; components and tests use the `@/lib/...` alias. A file is not named after its
@@ -446,6 +448,13 @@ not indexed, so no Dexie version bump; messages written before them have neither
   `preventDefault`, so the chat behind would scroll while zooming; the portal keeps the wheel from
   chaining into the chat's scroller. There is deliberately no click-to-close on the backdrop: the
   image fills the whole stage, so a click is almost always a drag or a pan.
+- The viewer belongs to `ImageGallery`, which wraps `ChatView` and holds every image of the chat in
+  display order (`chatImages` in `ui/gallery.ts`: a message's own `images`, then its
+  `imageGenerations`). The arrow keys and the side buttons step through them across messages and
+  stop at both ends instead of wrapping. The open image is stored as an **index**, not a `Blob`:
+  `useLiveQuery` hands back new `Blob` objects on every requery (a job finishing elsewhere in the
+  chat), so a stored reference would stop matching and close the viewer. The viewer is keyed by
+  the index, so each image starts fitted.
 - A scene image's description (its `content`) is hidden behind a `Collapsible`, the same
   closed-by-default block the reasoning uses, so what was sent to Forge is one click away without
   crowding the picture. `Collapsible` owns its open state; the bubble no longer does.

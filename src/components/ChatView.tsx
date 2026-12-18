@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { SceneReviewDialog } from "./SceneReviewDialog";
 import { Composer } from "./Composer";
+import { ImageGallery } from "./ImageGallery";
 import { MessageBubble } from "./MessageBubble";
 import { useDescribeError } from "@/lib/i18n/errors";
 import { useT } from "@/lib/i18n/translate";
@@ -27,6 +28,7 @@ import { withOptions } from "@/lib/chat/chatOptions";
 import type { ImageSettings } from "@/lib/settings/imageSettings";
 import type { SceneSettings } from "@/lib/settings/sceneSettings";
 import { formatEta, type ProgressReport } from "@/lib/ui/progress";
+import { chatImages } from "@/lib/ui/gallery";
 import { nextPinned } from "@/lib/ui/scroll";
 import {
   addMessage,
@@ -528,6 +530,7 @@ export function ChatView({
       : image.comfyui.width / image.comfyui.height;
 
   return (
+    <ImageGallery images={chatImages(messages)}>
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <ChatHeader chat={chat} models={models} />
 
@@ -656,5 +659,6 @@ export function ChatView({
 
       {pendingReview && <SceneReviewDialog key={pendingReview.id} request={pendingReview} />}
     </div>
+    </ImageGallery>
   );
 }
