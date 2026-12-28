@@ -249,6 +249,20 @@ export async function updateProfile(profileId: string, changes: Partial<Profile>
   await db.profiles.update(profileId, { ...changes, updatedAt: Date.now() });
 }
 
+export async function duplicateProfile(
+  profileId: string,
+  name: string,
+): Promise<Profile | undefined> {
+  return db.transaction("rw", db.profiles, async () => {
+    const source = await db.profiles.get(profileId);
+    if (!source) return undefined;
+    const now = Date.now();
+    const copy: Profile = { ...source, id: newId(), name, createdAt: now, updatedAt: now };
+    await db.profiles.add(copy);
+    return copy;
+  });
+}
+
 export async function deleteProfile(profileId: string) {
   await db.profiles.delete(profileId);
 }
