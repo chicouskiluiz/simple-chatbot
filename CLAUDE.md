@@ -97,6 +97,9 @@ occasion to offer, suggest or ask about it. Leave the work uncommitted and say w
 
 Read-only inspection (`status`, `diff`, `log`, `show`) is fine whenever it helps answer something.
 
+When asked to open a pull request, do not put a "Test plan" section with checkboxes in its
+description.
+
 ## CI
 
 Three workflows live in `.github/workflows/`:
