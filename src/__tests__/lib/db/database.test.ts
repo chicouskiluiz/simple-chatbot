@@ -357,6 +357,15 @@ describe("profiles", () => {
     });
   });
 
+  it("stores the image prompts of a profile and of the chat created from it", async () => {
+    const { imagePrompts } = { imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" } };
+    const profile = await createProfile("A", "m", "p", DEFAULT_CHAT_OPTIONS, imagePrompts);
+    const chat = await createChat("m", "p", DEFAULT_CHAT_OPTIONS, profile.id, imagePrompts);
+
+    expect((await db.profiles.get(profile.id))?.imagePrompts).toEqual(imagePrompts);
+    expect(await db.chats.get(chat.id)).toMatchObject({ profileId: profile.id, imagePrompts });
+  });
+
   it("moves updatedAt on edit but never createdAt", async () => {
     const profile = await createProfile("Revisor", "qwen3:8b", "p", DEFAULT_CHAT_OPTIONS);
     advance(5000);

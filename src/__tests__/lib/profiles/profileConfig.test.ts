@@ -36,12 +36,18 @@ function profile(overrides: Partial<Profile> = {}): Profile {
 }
 
 describe("configFromChat", () => {
-  it("takes the three fields a profile can carry", () => {
+  it("takes the fields a profile can carry", () => {
     expect(configFromChat(chat())).toEqual({
       model: "qwen3:8b",
       systemPrompt: "prompt do chat",
       options: { ...DEFAULT_CHAT_OPTIONS, temperature: 0.3 },
+      imagePrompts: { complementaryPrompt: "", negativePrompt: "" },
     });
+  });
+
+  it("carries the image prompts of the chat", () => {
+    const { imagePrompts } = { imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" } };
+    expect(configFromChat(chat({ imagePrompts })).imagePrompts).toEqual(imagePrompts);
   });
 
   it("falls back to the defaults for a chat older than the options", () => {
@@ -55,7 +61,13 @@ describe("configFromProfile", () => {
       model: "llama3:8b",
       systemPrompt: "prompt do perfil",
       options: { ...DEFAULT_CHAT_OPTIONS, numCtx: 32768 },
+      imagePrompts: { complementaryPrompt: "", negativePrompt: "" },
     });
+  });
+
+  it("carries the image prompts of the profile", () => {
+    const { imagePrompts } = { imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" } };
+    expect(configFromProfile(profile({ imagePrompts })).imagePrompts).toEqual(imagePrompts);
   });
 
   it("fills in the defaults when the profile stored none", () => {
@@ -75,10 +87,12 @@ describe("normalizeConfig", () => {
       model: "qwen3:8b",
       systemPrompt: "  espaços preservados  ",
       options: { ...DEFAULT_CHAT_OPTIONS, temperature: 9, numCtx: 10, numPredict: 999999 },
+      imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" },
     });
 
     expect(normalized.model).toBe("qwen3:8b");
     expect(normalized.systemPrompt).toBe("  espaços preservados  ");
+    expect(normalized.imagePrompts).toEqual({ complementaryPrompt: "aquarela", negativePrompt: "foto" });
     expect(normalized.options.temperature).toBe(1);
     expect(normalized.options.numCtx).toBe(1024);
     expect(normalized.options.numPredict).toBe(1024);

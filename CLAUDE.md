@@ -77,6 +77,8 @@ What is covered, and why it is worth covering:
   and a deleted profile's chats falling out of the group instead of vanishing.
 - `image/backend.test.ts` — `createImageBackend` picks the right client and applies the shared
   complementary prompt and batch size.
+- `image/prompt.test.ts` — joining the complement, and a chat's image prompts replacing the global
+  ones field by field, with blank meaning "use the global".
 - `image/jobs.test.ts` — the job queue behind asynchronous generation: one job at a time on a
   shared GPU, a cancelled running job still holding its lanes until it stops, the next description
   running while the previous image draws, the lookahead, review holding no lane, mixed modes,
@@ -94,6 +96,9 @@ so many words. Committing is their call and they make it themselves; finishing a
 occasion to offer, suggest or ask about it. Leave the work uncommitted and say what changed.
 
 Read-only inspection (`status`, `diff`, `log`, `show`) is fine whenever it helps answer something.
+
+When asked to open a pull request, do not put a "Test plan" section with checkboxes in its
+description.
 
 ## CI
 
@@ -159,7 +164,7 @@ prefer deriving state during render, remounting via `key`, or `useSyncExternalSt
 | `ollama/` | `client.ts`, the only code that talks to Ollama |
 | `forge/` | `client.ts`, the only code that talks to Forge, plus the image parameters it sends |
 | `comfyui/` | `client.ts`, the only code that talks to ComfyUI (queue, WebSocket, history); `workflow.ts`, the built-in Chroma graph; `customWorkflow.ts`, the parsing, mapping and applying of an uploaded one |
-| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement`; `jobs.ts`, the queue of asynchronous jobs; `draw.ts` and `scene.ts`, the generate-and-store and describe-the-scene steps both modes share |
+| `image/` | `backend.ts`, the `ImageBackend` interface and `createImageBackend`; `prompt.ts`, `withComplement` and `overrideImagePrompts`; `jobs.ts`, the queue of asynchronous jobs; `draw.ts` and `scene.ts`, the generate-and-store and describe-the-scene steps both modes share |
 | `db/` | `database.ts`, the Dexie schema and every mutation |
 | `chat/` | `chatOptions.ts` (generation parameters) and `messages.ts` (the pure rules about messages) |
 | `profiles/` | `profileConfig.ts` (the shared config shape) and `profileFile.ts` (export and import) |
@@ -278,13 +283,13 @@ after it.
 
 ### Profiles
 
-A profile is a reusable `{ model, systemPrompt, options }` — the trio a chat needs to be configured
-— under a name. It exists because the alternative was keeping system prompts in a file outside the
+A profile is a reusable `{ model, systemPrompt, options, imagePrompts }` — what a chat needs to be
+configured — under a name. It exists because the alternative was keeping system prompts in a file outside the
 app and redoing the chat settings by hand for every new conversation.
 
 Applying a profile **copies** its values into the new chat; the chat is not linked to it. Editing a
 profile later therefore leaves existing chats untouched, which is the only behaviour compatible with
-`systemPrompt`/`model`/`options` living on the chat row, and with chat settings staying editable
+`systemPrompt`/`model`/`options`/`imagePrompts` living on the chat row, and with chat settings staying editable
 per conversation.
 
 `Chat.profileId` records which profile the chat was created from, and it exists **only to group the
@@ -297,7 +302,9 @@ plain component state, not persisted.
 
 `ChatConfig` in `src/lib/profiles/profileConfig.ts` is the shared shape, and `ChatConfigFields` the shared form —
 chat settings and the profile editor render the same fields, so a new generation parameter is added
-once. The `scope` prop only swaps the labels that must read differently ("Modelo deste chat" vs
+once. The scene section renders it too, with no image prompts, so it is generic over `ModelConfig`
+(`ChatConfig` without them) and `ImagePromptFields` is a separate component, used by the two
+dialogs. The `scope` prop only swaps the labels that must read differently ("Modelo deste chat" vs
 "Modelo do perfil").
 
 Profiles live in their own Dexie store, added as `db.version(2).stores({ profiles: "id, updatedAt" })`
@@ -323,6 +330,15 @@ existed.
 An empty `systemPrompt` in a profile means empty — unlike `settings.defaultSystemPrompt`, where
 empty means "use the translated default". A profile is an explicit choice, so honouring it literally
 is what makes "a profile with no system prompt" expressible at all.
+
+`imagePrompts` (`{ complementaryPrompt, negativePrompt }`) is the exception: a blank field means "use
+the global setting", field by field, and a filled one **replaces** the global one rather than adding
+to it. So a profile cannot say "send no negative" while the global one is filled. `ChatView` applies
+`overrideImagePrompts` to the global `ImageSettings` once, at the top, and everything below (both
+image flows, the review dialog) uses the result; read the `globalImage` prop anywhere else and the
+chat's prompts are ignored. There is one negative per profile, written into both generators'
+settings, because a profile does not know which one is in use. The field is optional and not indexed
+on both rows, so no Dexie bump, and optional in the profile file, so its version stays 1.
 
 #### Export and import
 
