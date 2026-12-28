@@ -1,5 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { withComplement } from "@/lib/image/prompt";
+import { overrideImagePrompts, withComplement } from "@/lib/image/prompt";
+import { DEFAULT_IMAGE_SETTINGS } from "@/lib/settings/imageSettings";
+
+describe("overrideImagePrompts", () => {
+  const global = { ...DEFAULT_IMAGE_SETTINGS, complementaryPrompt: "photorealistic" };
+
+  it("keeps the global prompts when there are none, or only blank ones", () => {
+    expect(overrideImagePrompts(global)).toEqual(global);
+    expect(
+      overrideImagePrompts(global, { complementaryPrompt: "  ", negativePrompt: "\n" }),
+    ).toEqual(global);
+  });
+
+  it("replaces the global prompts, the negative in both generators", () => {
+    const result = overrideImagePrompts(global, {
+      complementaryPrompt: "watercolor",
+      negativePrompt: "photo",
+    });
+
+    expect(result).toEqual({
+      ...global,
+      complementaryPrompt: "watercolor",
+      forge: { ...global.forge, params: { ...global.forge.params, negativePrompt: "photo" } },
+      comfyui: { ...global.comfyui, negativePrompt: "photo" },
+    });
+  });
+
+  it("falls back field by field", () => {
+    const result = overrideImagePrompts(global, { complementaryPrompt: "", negativePrompt: "photo" });
+
+    expect(result.complementaryPrompt).toBe("photorealistic");
+    expect(result.forge.params.negativePrompt).toBe("photo");
+  });
+});
 
 describe("withComplement", () => {
   it("joins with a comma when the prompt does not end in punctuation", () => {
