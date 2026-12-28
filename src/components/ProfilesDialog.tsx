@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Copy, Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
 import { ImagePromptFields } from "./ImagePromptFields";
@@ -12,6 +12,7 @@ import {
   createProfile,
   db,
   deleteProfile,
+  duplicateProfile,
   updateProfile,
   type Profile,
 } from "@/lib/db/database";
@@ -43,6 +44,11 @@ interface Draft {
   config: ChatConfig;
 }
 
+interface Duplicate {
+  source: Profile;
+  name: string;
+}
+
 interface ImportReport {
   imported: number;
   skipped: { file: string; reason: ImportErrorCode }[];
@@ -59,6 +65,7 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
   const t = useT();
   const profiles = useLiveQuery(() => db.profiles.orderBy("updatedAt").reverse().toArray(), [], []);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -86,6 +93,9 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
 
   const startEdit = (profile: Profile) =>
     setDraft({ id: profile.id, name: profile.name, config: configFromProfile(profile) });
+
+  const startDuplicate = (profile: Profile) =>
+    setDuplicate({ source: profile, name: t("profile.duplicateName", { name: profile.name }) });
 
   const handleExport = (profile: Profile) => {
     const blob = new Blob([`${JSON.stringify(toProfileFile(profile), null, 2)}\n`], {
@@ -149,6 +159,29 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
     setDraft(null);
   };
 
+  const handleSaveDuplicate = async () => {
+    if (!duplicate) return;
+    const { source, name } = duplicate;
+    setDuplicate(null);
+    await duplicateProfile(
+      source.id,
+      normalizeProfileName(name, t("profile.duplicateName", { name: source.name })),
+    );
+  };
+
+  const isForm = Boolean(draft || duplicate);
+
+  const closeForm = () => {
+    setDraft(null);
+    setDuplicate(null);
+  };
+
+  const heading = () => {
+    if (duplicate) return t("profile.duplicate");
+    if (draft) return draft.id ? t("profile.edit") : t("profile.new");
+    return t("profile.title");
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
@@ -159,10 +192,8 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-zinc-800 px-5 py-4">
-          <h2 className="text-lg font-semibold">
-            {draft ? (draft.id ? t("profile.edit") : t("profile.new")) : t("profile.title")}
-          </h2>
-          {!draft && (
+          <h2 className="text-lg font-semibold">{heading()}</h2>
+          {!isForm && (
             <div className="flex shrink-0 items-center gap-2">
               <input
                 ref={fileInputRef}
@@ -194,7 +225,28 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
           )}
         </div>
 
-        {draft ? (
+        {duplicate ? (
+          <div className="px-5 py-4">
+            <label htmlFor="duplicate-name" className="mb-1.5 block text-sm text-zinc-400">
+              {t("profile.name")}
+            </label>
+            <input
+              id="duplicate-name"
+              autoFocus
+              value={duplicate.name}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setDuplicate({ ...duplicate, name: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSaveDuplicate();
+              }}
+              placeholder={t("profile.namePlaceholder")}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+            />
+            <p className="mt-2 text-xs text-zinc-500">
+              {t("profile.duplicateHint", { name: duplicate.source.name })}
+            </p>
+          </div>
+        ) : draft ? (
           <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
             <div>
               <label className="mb-1.5 block text-sm text-zinc-400">{t("profile.name")}</label>
@@ -277,6 +329,14 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
                       <Pencil size={15} />
                     </button>
                     <button
+                      onClick={() => startDuplicate(profile)}
+                      aria-label={t("profile.duplicate")}
+                      title={t("profile.duplicate")}
+                      className="rounded p-1.5 text-zinc-500 opacity-0 transition hover:text-zinc-200 group-hover:opacity-100"
+                    >
+                      <Copy size={15} />
+                    </button>
+                    <button
                       onClick={() => handleDelete(profile)}
                       aria-label={t("profile.delete")}
                       title={t("profile.delete")}
@@ -293,14 +353,14 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
 
         <div className="flex items-center justify-end gap-2 border-t border-zinc-800 px-5 py-4">
           <button
-            onClick={draft ? () => setDraft(null) : onClose}
+            onClick={isForm ? closeForm : onClose}
             className="rounded-lg px-3 py-2 text-sm text-zinc-400 transition hover:text-zinc-200"
           >
-            {draft ? t("common.cancel") : t("common.close")}
+            {isForm ? t("common.cancel") : t("common.close")}
           </button>
-          {draft && (
+          {isForm && (
             <button
-              onClick={handleSaveDraft}
+              onClick={duplicate ? handleSaveDuplicate : handleSaveDraft}
               className="rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition hover:bg-white"
             >
               {t("common.save")}

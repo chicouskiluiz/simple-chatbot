@@ -319,6 +319,9 @@ the one that answers the original complaint. `NewChatDialog` then offers the sav
 "Padrão", which keeps the old behaviour (default model and `settings.defaultSystemPrompt`, falling
 back to the translated `prompt.default`).
 
+`duplicateProfile` copies the **stored row** by spread, not through `ChatConfig`, so a field added to
+`Profile` later is duplicated with no change there. Only `id`, `name` and the two dates are new.
+
 A profile keeps whatever model it was saved with, and models come and go on the server, so
 `shouldWarnMissingModel` marks a profile whose model the server no longer lists. It is a warning,
 not a block: the chat is still created, and chat settings can already show a model that is not in
