@@ -155,6 +155,8 @@ under a name, so you do not redo the chat settings by hand for every new convers
 
 - Create one from the profile manager in the sidebar, or tune a conversation and press **Save as
   profile** in its settings.
+- **Duplicate** in the profile manager asks for a name and copies everything else into a new,
+  independent profile.
 - The new-chat dialog lists your profiles next to **Default** (the default model and system prompt
   from the settings). Choosing one **copies** its values into the new chat, so editing a profile later
   never changes chats that already exist.

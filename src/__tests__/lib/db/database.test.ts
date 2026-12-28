@@ -13,6 +13,7 @@ import {
   saveGeneration,
   createProfile,
   deleteProfile,
+  duplicateProfile,
   updateProfile,
   titleFrom,
   updateChat,
@@ -376,6 +377,40 @@ describe("profiles", () => {
     expect(stored?.name).toBe("Revisor sênior");
     expect(stored?.createdAt).toBe(START);
     expect(stored?.updatedAt).toBe(START + 5000);
+  });
+
+  it("duplicates a profile under a new name, copying everything else", async () => {
+    const options = { ...DEFAULT_CHAT_OPTIONS, temperature: 0.2, numCtx: 8192 };
+    const imagePrompts = { complementaryPrompt: "oil painting", negativePrompt: "blurry" };
+    const source = await createProfile("Revisor", "qwen3:8b", "revise", options, imagePrompts);
+    advance(1000);
+
+    const copy = await duplicateProfile(source.id, "Revisor 2");
+
+    expect(copy?.id).not.toBe(source.id);
+    expect(await db.profiles.get(copy!.id)).toEqual({
+      ...source,
+      id: copy!.id,
+      name: "Revisor 2",
+      createdAt: START + 1000,
+      updatedAt: START + 1000,
+    });
+    expect(await db.profiles.get(source.id)).toEqual(source);
+  });
+
+  it("keeps the copy independent from the original", async () => {
+    const source = await createProfile("A", "m", "p", DEFAULT_CHAT_OPTIONS);
+    const copy = await duplicateProfile(source.id, "B");
+
+    await updateProfile(source.id, { systemPrompt: "changed" });
+    await deleteProfile(source.id);
+
+    expect(await db.profiles.toArray()).toEqual([copy]);
+  });
+
+  it("creates nothing when the profile to duplicate is gone", async () => {
+    expect(await duplicateProfile("missing", "B")).toBeUndefined();
+    expect(await db.profiles.count()).toBe(0);
   });
 
   it("deletes one profile without touching the others", async () => {
