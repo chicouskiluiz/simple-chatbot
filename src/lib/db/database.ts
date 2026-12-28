@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import { DEFAULT_CHAT_OPTIONS, type ChatOptions } from "../chat/chatOptions";
+import type { ImagePrompts } from "../image/prompt";
 import type { ChatStats } from "../ollama/client";
 import { newId } from "../storage/uuid";
 
@@ -11,6 +12,7 @@ export interface Chat {
   systemPrompt: string;
   model: string;
   options?: ChatOptions;
+  imagePrompts?: ImagePrompts;
   profileId?: string;
   createdAt: number;
   updatedAt: number;
@@ -22,6 +24,7 @@ export interface Profile {
   systemPrompt: string;
   model: string;
   options?: ChatOptions;
+  imagePrompts?: ImagePrompts;
   createdAt: number;
   updatedAt: number;
 }
@@ -79,6 +82,7 @@ export async function createChat(
   systemPrompt: string,
   options: ChatOptions = DEFAULT_CHAT_OPTIONS,
   profileId?: string,
+  imagePrompts?: ImagePrompts,
 ): Promise<Chat> {
   const now = Date.now();
   const chat: Chat = {
@@ -87,6 +91,7 @@ export async function createChat(
     systemPrompt,
     model,
     options,
+    imagePrompts,
     profileId,
     createdAt: now,
     updatedAt: now,
@@ -223,6 +228,7 @@ export async function createProfile(
   model: string,
   systemPrompt: string,
   options: ChatOptions,
+  imagePrompts?: ImagePrompts,
 ): Promise<Profile> {
   const now = Date.now();
   const profile: Profile = {
@@ -231,6 +237,7 @@ export async function createProfile(
     systemPrompt,
     model,
     options,
+    imagePrompts,
     createdAt: now,
     updatedAt: now,
   };

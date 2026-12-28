@@ -4,8 +4,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Download, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
+import { ImagePromptFields } from "./ImagePromptFields";
 import { ProfileSummary } from "./ProfileSummary";
 import { DEFAULT_CHAT_OPTIONS } from "@/lib/chat/chatOptions";
+import { EMPTY_IMAGE_PROMPTS } from "@/lib/image/prompt";
 import {
   createProfile,
   db,
@@ -78,6 +80,7 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
         model: defaultModel || available[0] || "",
         systemPrompt: "",
         options: DEFAULT_CHAT_OPTIONS,
+        imagePrompts: EMPTY_IMAGE_PROMPTS,
       },
     });
 
@@ -114,8 +117,14 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
         continue;
       }
 
-      const { name, model, systemPrompt, options } = parsed.profile;
-      await createProfile(normalizeProfileName(name, t("profile.untitled")), model, systemPrompt, options);
+      const { name, model, systemPrompt, options, imagePrompts } = parsed.profile;
+      await createProfile(
+        normalizeProfileName(name, t("profile.untitled")),
+        model,
+        systemPrompt,
+        options,
+        imagePrompts,
+      );
       next.imported += 1;
     }
 
@@ -130,12 +139,12 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
   const handleSaveDraft = async () => {
     if (!draft) return;
     const name = normalizeProfileName(draft.name, t("profile.untitled"));
-    const { model, systemPrompt, options } = normalizeConfig(draft.config);
+    const { model, systemPrompt, options, imagePrompts } = normalizeConfig(draft.config);
 
     if (draft.id) {
-      await updateProfile(draft.id, { name, model, systemPrompt, options });
+      await updateProfile(draft.id, { name, model, systemPrompt, options, imagePrompts });
     } else {
-      await createProfile(name, model, systemPrompt, options);
+      await createProfile(name, model, systemPrompt, options, imagePrompts);
     }
     setDraft(null);
   };
@@ -203,6 +212,12 @@ export function ProfilesDialog({ models, defaultModel, onClose }: ProfilesDialog
               models={models}
               scope="profile"
               onChange={(config) => setDraft({ ...draft, config })}
+            />
+            <ImagePromptFields
+              prompts={draft.config.imagePrompts}
+              onChange={(imagePrompts) =>
+                setDraft({ ...draft, config: { ...draft.config, imagePrompts } })
+              }
             />
           </div>
         ) : (

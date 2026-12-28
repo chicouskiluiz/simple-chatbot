@@ -3,6 +3,7 @@
 import { BookmarkPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatConfigFields } from "./ChatConfigFields";
+import { ImagePromptFields } from "./ImagePromptFields";
 import { createProfile, updateChat, type Chat } from "@/lib/db/database";
 import { useT } from "@/lib/i18n/translate";
 import { configFromChat, normalizeConfig, normalizeProfileName, type ChatConfig } from "@/lib/profiles/profileConfig";
@@ -41,6 +42,7 @@ export function ChatSettingsDialog({ chat, models, onClose }: ChatSettingsDialog
       normalized.model,
       normalized.systemPrompt,
       normalized.options,
+      normalized.imagePrompts,
     );
   };
 
@@ -67,6 +69,10 @@ export function ChatSettingsDialog({ chat, models, onClose }: ChatSettingsDialog
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
           <ChatConfigFields config={config} models={models} scope="chat" onChange={setConfig} />
+          <ImagePromptFields
+            prompts={config.imagePrompts}
+            onChange={(imagePrompts) => setConfig({ ...config, imagePrompts })}
+          />
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-zinc-800 px-5 py-4">

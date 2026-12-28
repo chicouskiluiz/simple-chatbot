@@ -2,7 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import { ChevronDown, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChatHeader } from "./ChatHeader";
 import { SceneReviewDialog } from "./SceneReviewDialog";
 import { Composer } from "./Composer";
@@ -12,7 +12,7 @@ import { useDescribeError } from "@/lib/i18n/errors";
 import { useT } from "@/lib/i18n/translate";
 import { drawAndStore } from "@/lib/image/draw";
 import { imageJobs, useImageJobs } from "@/lib/image/jobs";
-import { withComplement } from "@/lib/image/prompt";
+import { overrideImagePrompts, withComplement } from "@/lib/image/prompt";
 import { sceneReviews, useSceneReviews } from "@/lib/image/review";
 import { describeScene } from "@/lib/image/scene";
 import {
@@ -81,11 +81,15 @@ function removedMessage(): never {
 export function ChatView({
   chat,
   baseUrl,
-  image,
+  image: globalImage,
   scene,
   models,
 }: ChatViewProps) {
   const t = useT();
+  const image = useMemo(
+    () => overrideImagePrompts(globalImage, chat.imagePrompts),
+    [globalImage, chat.imagePrompts],
+  );
   const describeError = useDescribeError();
   const messages = useLiveQuery(
     () => db.messages.where("chatId").equals(chat.id).sortBy("createdAt"),

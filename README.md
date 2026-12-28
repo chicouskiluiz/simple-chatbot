@@ -7,9 +7,10 @@ machine's own IndexedDB.
 - Create, rename and delete chats
 - History saved automatically, survives a page reload
 - **Per-chat settings**: system prompt, model, and the generation parameters (`temperature`,
-  `top_k`, `top_p`, `min_p`, `num_ctx`, `num_predict`) plus the `think` level, all stored on the chat
-- **[Profiles](#profiles)**: save a model, system prompt and parameters under a name, start new chats
-  from it, and export or import them as JSON files
+  `top_k`, `top_p`, `min_p`, `num_ctx`, `num_predict`) plus the `think` level and the image prompts,
+  all stored on the chat
+- **[Profiles](#profiles)**: save a model, system prompt, parameters and image prompts under a name,
+  start new chats from it, and export or import them as JSON files
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
 - Per-answer performance stats behind an ⓘ tooltip: tokens/s, timings, and how much of the
   model's context window the conversation is using
@@ -149,14 +150,18 @@ Portuguese), it is almost always one of those two variables — or the service b
 
 ## Profiles
 
-A profile is a model, a system prompt and the generation parameters saved together under a name, so
-you do not redo the chat settings by hand for every new conversation.
+A profile is a model, a system prompt, the generation parameters and the image prompts saved together
+under a name, so you do not redo the chat settings by hand for every new conversation.
 
 - Create one from the profile manager in the sidebar, or tune a conversation and press **Save as
   profile** in its settings.
 - The new-chat dialog lists your profiles next to **Default** (the default model and system prompt
   from the settings). Choosing one **copies** its values into the new chat, so editing a profile later
   never changes chats that already exist.
+- The **complementary prompt** and the **negative prompt** of a profile replace the ones from the
+  settings, each on its own, in the images of the chats created from it; an empty one uses the
+  settings. Both can be changed per chat in the chat settings, which is also how to give them to a
+  chat that already exists.
 - The sidebar groups chats by the profile they were created from, most recent first, each group
   collapsed until you expand it. Chats created with **Default**, older chats and chats whose profile
   was deleted sit under **No profile**.
@@ -312,8 +317,8 @@ Under *Image generation*:
 | Width, height | Sent with every image. Each generator keeps its own size. With an uploaded workflow, only when they are mapped. |
 | Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |
 | Images per generation | From 1 to 8, for both generators. Several at once need more VRAM, and ComfyUI computes the batch together, so a large size with a large batch can run out of memory. |
-| Complementary prompt | Appended to the end of **every** prompt sent to either generator, typed or described. Meant for style and quality. Empty adds nothing. |
-| Negative prompt | What the model should avoid. Each generator keeps its own: Forge's default is a generic one, ComfyUI's is the negative of the Chroma workflow. Forge ignores it at CFG 1. Clearing the field sends nothing. |
+| Complementary prompt | Appended to the end of **every** prompt sent to either generator, typed or described. Meant for style and quality. Empty adds nothing. A chat with its own replaces it (see [Profiles](#profiles)). |
+| Negative prompt | What the model should avoid. Each generator keeps its own: Forge's default is a generic one, ComfyUI's is the negative of the Chroma workflow. Forge ignores it at CFG 1. Clearing the field sends nothing. A chat with its own replaces it for both generators (see [Profiles](#profiles)). |
 
 For Forge, reasonable starting points, to be tuned:
 

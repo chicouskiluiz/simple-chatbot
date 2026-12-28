@@ -62,8 +62,8 @@ function App() {
   };
 
   const createChatFromProfile = (profile: Profile) => {
-    const { model, systemPrompt, options } = configFromProfile(profile);
-    return createChat(model, systemPrompt, options, profile.id);
+    const { model, systemPrompt, options, imagePrompts } = configFromProfile(profile);
+    return createChat(model, systemPrompt, options, profile.id, imagePrompts);
   };
 
   const modelCount = connection.models.length;

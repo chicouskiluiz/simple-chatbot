@@ -15,6 +15,7 @@ function profile(overrides: Partial<Profile> = {}): Profile {
     systemPrompt: "Aponte bugs antes de estilo.",
     model: "qwen3:8b",
     options: { ...DEFAULT_CHAT_OPTIONS, temperature: 0.3, numCtx: 8192 },
+    imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" },
     createdAt: 1,
     updatedAt: 2,
     ...overrides,
@@ -36,6 +37,7 @@ describe("toProfileFile", () => {
       model: "qwen3:8b",
       systemPrompt: "Aponte bugs antes de estilo.",
       options: { ...DEFAULT_CHAT_OPTIONS, temperature: 0.3, numCtx: 8192 },
+      imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" },
     });
     expect(file).not.toHaveProperty("id");
     expect(file).not.toHaveProperty("createdAt");
@@ -57,6 +59,7 @@ describe("round trip", () => {
         model: "qwen3:8b",
         systemPrompt: "Aponte bugs antes de estilo.",
         options: { ...DEFAULT_CHAT_OPTIONS, temperature: 0.3, numCtx: 8192 },
+        imagePrompts: { complementaryPrompt: "aquarela", negativePrompt: "foto" },
       },
     });
   });
@@ -104,6 +107,12 @@ describe("parseProfileFile rejects", () => {
       ok: false,
       reason: "badField",
     });
+  });
+
+  it("image prompts that are not text", () => {
+    for (const imagePrompts of ["aquarela", null, { complementaryPrompt: 7 }, { negativePrompt: null }]) {
+      expect(parseProfileFile(fileFor({ imagePrompts }))).toEqual({ ok: false, reason: "badField" });
+    }
   });
 
   it("options that are not an object", () => {
@@ -158,6 +167,17 @@ describe("parseProfileFile repairs", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.profile.options).toEqual(DEFAULT_CHAT_OPTIONS);
+  });
+
+  it("accepts a file written before the image prompts, or with only one of them", () => {
+    expect(parseProfileFile(fileFor({ imagePrompts: undefined }))).toMatchObject({
+      ok: true,
+      profile: { imagePrompts: { complementaryPrompt: "", negativePrompt: "" } },
+    });
+    expect(parseProfileFile(fileFor({ imagePrompts: { negativePrompt: "foto" } }))).toMatchObject({
+      ok: true,
+      profile: { imagePrompts: { complementaryPrompt: "", negativePrompt: "foto" } },
+    });
   });
 
   it("ignores keys it does not know", () => {

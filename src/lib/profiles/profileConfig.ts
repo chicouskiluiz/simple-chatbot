@@ -1,10 +1,15 @@
 import { normalizeOptions, withOptions, type ChatOptions } from "../chat/chatOptions";
 import type { Chat, Profile } from "../db/database";
+import { EMPTY_IMAGE_PROMPTS, type ImagePrompts } from "../image/prompt";
 
-export interface ChatConfig {
+export interface ModelConfig {
   model: string;
   systemPrompt: string;
   options: ChatOptions;
+}
+
+export interface ChatConfig extends ModelConfig {
+  imagePrompts: ImagePrompts;
 }
 
 export function configFromChat(chat: Chat): ChatConfig {
@@ -12,6 +17,7 @@ export function configFromChat(chat: Chat): ChatConfig {
     model: chat.model,
     systemPrompt: chat.systemPrompt,
     options: withOptions(chat.options),
+    imagePrompts: { ...EMPTY_IMAGE_PROMPTS, ...chat.imagePrompts },
   };
 }
 
@@ -20,6 +26,7 @@ export function configFromProfile(profile: Profile): ChatConfig {
     model: profile.model,
     systemPrompt: profile.systemPrompt,
     options: withOptions(profile.options),
+    imagePrompts: { ...EMPTY_IMAGE_PROMPTS, ...profile.imagePrompts },
   };
 }
 
@@ -28,6 +35,7 @@ export function normalizeConfig(config: ChatConfig): ChatConfig {
     model: config.model,
     systemPrompt: config.systemPrompt,
     options: normalizeOptions(config.options),
+    imagePrompts: config.imagePrompts,
   };
 }
 

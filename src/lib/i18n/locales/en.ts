@@ -64,7 +64,7 @@ export const en: Messages = {
   "profile.title": "Profiles",
   "profile.manage": "Manage profiles",
   "profile.empty": "No profiles saved yet.",
-  "profile.emptyHint": "A profile keeps a model, a system prompt and the generation parameters to reuse in new chats.",
+  "profile.emptyHint": "A profile keeps a model, a system prompt, the generation parameters and the image prompts to reuse in new chats.",
   "profile.new": "New profile",
   "profile.edit": "Edit profile",
   "profile.name": "Profile name",
@@ -93,6 +93,10 @@ export const en: Messages = {
   "profile.noneHint": "Model and system prompt from Settings.",
   "profile.choose": "Choose a profile",
   "profile.create": "Create chat",
+  "imagePrompts.title": "Image generation",
+  "imagePrompts.hint":
+    "When filled in, they replace the prompts from Settings for the images of this chat or profile.",
+  "imagePrompts.placeholder": "Empty: uses the one from Settings",
 
   "stats.show": "Show performance",
   "stats.title": "Performance",
@@ -207,7 +211,7 @@ export const en: Messages = {
   "settings.comfyUnloadHint":
     "Frees VRAM and RAM right after generating, but the next image reloads the models.",
   "settings.comfyNegativeHint":
-    "Comes filled with the Chroma workflow's negative prompt. Empty sends nothing.",
+    "Comes filled with the Chroma workflow's negative prompt. Empty sends nothing. A profile or chat with its own negative uses that one.",
   "settings.comfyConnected": "Connected — ComfyUI {version}",
   "settings.comfyMissingNodes": "ComfyUI is missing nodes: {nodes}",
   "settings.comfyMissingOptions":
@@ -246,10 +250,10 @@ export const en: Messages = {
   "settings.sectionScene": "Scene description settings",
   "settings.imageComplement": "Complementary prompt",
   "settings.imageComplementHint":
-    "Appended to the end of the prompt of every image sent to the generator, including the description coming from Ollama. Applies to both Forge and ComfyUI. Meant for style and quality. Empty adds nothing.",
+    "Appended to the end of the prompt of every image sent to the generator, including the description coming from Ollama. Applies to both Forge and ComfyUI. Meant for style and quality. Empty adds nothing. A profile or chat with its own prompt uses that one.",
   "settings.imageNegative": "Negative prompt",
   "settings.imageNegativeHint":
-    "What the model should avoid. Forge ignores it at CFG 1; base models such as Chroma depend on it. Empty sends nothing.",
+    "What the model should avoid. Forge ignores it at CFG 1; base models such as Chroma depend on it. Empty sends nothing. A profile or chat with its own negative uses that one.",
   "settings.sceneHint":
     "Applies to the image button on answers: the model reads the conversation, describes the scene, and the description goes to Forge.",
   "scene.reset": "Restore defaults",

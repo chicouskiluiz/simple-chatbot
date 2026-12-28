@@ -62,7 +62,7 @@ export const pt = {
   "profile.title": "Perfis",
   "profile.manage": "Gerenciar perfis",
   "profile.empty": "Nenhum perfil salvo ainda.",
-  "profile.emptyHint": "Um perfil guarda modelo, system prompt e parâmetros de geração para reutilizar em novos chats.",
+  "profile.emptyHint": "Um perfil guarda modelo, system prompt, parâmetros de geração e prompts de imagem para reutilizar em novos chats.",
   "profile.new": "Novo perfil",
   "profile.edit": "Editar perfil",
   "profile.name": "Nome do perfil",
@@ -91,6 +91,10 @@ export const pt = {
   "profile.noneHint": "Modelo e system prompt definidos em Configurações.",
   "profile.choose": "Escolha um perfil",
   "profile.create": "Criar chat",
+  "imagePrompts.title": "Geração de imagem",
+  "imagePrompts.hint":
+    "Quando preenchidos, substituem os prompts das Configurações nas imagens deste chat ou perfil.",
+  "imagePrompts.placeholder": "Vazio: usa o das Configurações",
 
   "stats.show": "Ver desempenho",
   "stats.title": "Desempenho",
@@ -205,7 +209,7 @@ export const pt = {
   "settings.comfyUnloadHint":
     "Libera VRAM e RAM logo depois de gerar, mas a próxima imagem recarrega os modelos.",
   "settings.comfyNegativeHint":
-    "Vem preenchido com o negative do workflow do Chroma. Vazio não envia nada.",
+    "Vem preenchido com o negative do workflow do Chroma. Vazio não envia nada. Um perfil ou chat com negative próprio usa o dele.",
   "settings.comfyConnected": "Conectado — ComfyUI {version}",
   "settings.comfyMissingNodes": "Faltam nós no ComfyUI: {nodes}",
   "settings.comfyMissingOptions":
@@ -244,10 +248,10 @@ export const pt = {
   "settings.sectionScene": "Configurações de descrição da cena",
   "settings.imageComplement": "Prompt complementar",
   "settings.imageComplementHint":
-    "Acrescentado ao final do prompt de toda imagem enviada ao gerador, inclusive à descrição vinda do Ollama. Vale para o Forge e para o ComfyUI. Serve para estilo e qualidade. Vazio não acrescenta nada.",
+    "Acrescentado ao final do prompt de toda imagem enviada ao gerador, inclusive à descrição vinda do Ollama. Vale para o Forge e para o ComfyUI. Serve para estilo e qualidade. Vazio não acrescenta nada. Um perfil ou chat com prompt próprio usa o dele.",
   "settings.imageNegative": "Negative prompt",
   "settings.imageNegativeHint":
-    "O que o modelo deve evitar. O Forge o ignora com CFG 1; modelos base, como o Chroma, dependem dele. Vazio não envia nada.",
+    "O que o modelo deve evitar. O Forge o ignora com CFG 1; modelos base, como o Chroma, dependem dele. Vazio não envia nada. Um perfil ou chat com negative próprio usa o dele.",
   "settings.sceneHint":
     "Vale para o botão de imagem das respostas: o modelo lê a conversa, descreve a cena e a descrição vai para o Forge.",
   "scene.reset": "Restaurar padrões",

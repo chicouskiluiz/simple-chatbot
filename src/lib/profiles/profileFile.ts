@@ -8,6 +8,7 @@ import {
   type ThinkLevel,
 } from "../chat/chatOptions";
 import type { Profile } from "../db/database";
+import { EMPTY_IMAGE_PROMPTS, type ImagePrompts } from "../image/prompt";
 
 export const PROFILE_FILE_KIND = "simple-chatbot.profile";
 export const PROFILE_FILE_VERSION = 1;
@@ -19,6 +20,7 @@ export interface ProfileFile {
   model: string;
   systemPrompt: string;
   options: ChatOptions;
+  imagePrompts: ImagePrompts;
 }
 
 export interface ImportedProfile {
@@ -26,6 +28,7 @@ export interface ImportedProfile {
   model: string;
   systemPrompt: string;
   options: ChatOptions;
+  imagePrompts: ImagePrompts;
 }
 
 export type ImportErrorCode = "notJson" | "notProfile" | "unsupportedVersion" | "badField";
@@ -42,6 +45,7 @@ export function toProfileFile(profile: Profile): ProfileFile {
     model: profile.model,
     systemPrompt: profile.systemPrompt,
     options: normalizeOptions({ ...DEFAULT_CHAT_OPTIONS, ...profile.options }),
+    imagePrompts: { ...EMPTY_IMAGE_PROMPTS, ...profile.imagePrompts },
   };
 }
 
@@ -91,6 +95,15 @@ function readOptions(value: unknown): ChatOptions | null {
   return normalizeOptions({ ...DEFAULT_CHAT_OPTIONS, ...numbers, think });
 }
 
+function readImagePrompts(value: unknown): ImagePrompts | null {
+  if (value === undefined) return EMPTY_IMAGE_PROMPTS;
+  if (!isRecord(value)) return null;
+
+  const { complementaryPrompt = "", negativePrompt = "" } = value;
+  if (typeof complementaryPrompt !== "string" || typeof negativePrompt !== "string") return null;
+  return { complementaryPrompt, negativePrompt };
+}
+
 export function parseProfileFile(text: string): ParsedProfileFile {
   let data: unknown;
   try {
@@ -117,6 +130,9 @@ export function parseProfileFile(text: string): ParsedProfileFile {
   const options = readOptions(data.options);
   if (!options) return { ok: false, reason: "badField" };
 
+  const imagePrompts = readImagePrompts(data.imagePrompts);
+  if (!imagePrompts) return { ok: false, reason: "badField" };
+
   return {
     ok: true,
     profile: {
@@ -124,6 +140,7 @@ export function parseProfileFile(text: string): ParsedProfileFile {
       model: model ?? "",
       systemPrompt: systemPrompt ?? "",
       options,
+      imagePrompts,
     },
   };
 }

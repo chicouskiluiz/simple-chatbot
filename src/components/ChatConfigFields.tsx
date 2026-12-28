@@ -13,14 +13,14 @@ import {
   type ThinkLevel,
 } from "@/lib/chat/chatOptions";
 import { useT, type MessageKey } from "@/lib/i18n/translate";
-import type { ChatConfig } from "@/lib/profiles/profileConfig";
+import type { ModelConfig } from "@/lib/profiles/profileConfig";
 import type { OllamaModel } from "@/lib/ollama/client";
 
-interface ChatConfigFieldsProps {
-  config: ChatConfig;
+interface ChatConfigFieldsProps<T extends ModelConfig> {
+  config: T;
   models: OllamaModel[];
   scope: "chat" | "profile" | "scene";
-  onChange: (config: ChatConfig) => void;
+  onChange: (config: T) => void;
 }
 
 const SLIDER_LABELS: Record<SliderKey, MessageKey> = {
@@ -48,7 +48,12 @@ function toThinkLevel(value: string): ThinkLevel {
   return value as ThinkLevel;
 }
 
-export function ChatConfigFields({ config, models, scope, onChange }: ChatConfigFieldsProps) {
+export function ChatConfigFields<T extends ModelConfig>({
+  config,
+  models,
+  scope,
+  onChange,
+}: ChatConfigFieldsProps<T>) {
   const t = useT();
   const { model, systemPrompt, options } = config;
   const forProfile = scope === "profile";
