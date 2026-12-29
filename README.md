@@ -14,11 +14,11 @@ machine's own IndexedDB.
 - Streaming replies, with a stop button and collapsed reasoning (`<think>`) blocks
 - Per-answer performance stats behind an ⓘ tooltip: tokens/s, timings, and how much of the
   model's context window the conversation is using
-- **Message actions**: regenerate the last answer, edit any message, delete any answer, roll the
+- **Message actions**: regenerate the last answer, edit any text message, delete any answer, roll the
   chat back to an earlier answer, or resend a question that went unanswered (after a stopped or
   failed generation, for instance)
-- **Continue**: with the input empty, the send button becomes Continue, which asks the model for
-  another answer without you typing anything
+- **Continue**: in a chat that already has messages, the send button becomes Continue while the input
+  is empty, and asks the model for another answer without you typing anything
 - **[Image generation](#image-generation)** through a Forge or a ComfyUI server: an image button next
   to send turns the typed text into one or several pictures, and every text answer has a button that
   asks a model to describe the current scene and draws it
@@ -39,7 +39,8 @@ To add another language, copy `src/lib/i18n/locales/en.ts`, translate the values
 
 ## Requirements
 
-- Node 20.9 or newer (tested on 22 and 24) — `nvm use` reads `.nvmrc`
+- Node 20.19 or newer in the 20 line, or 22.12 or newer (tested on 22 and 24) — `nvm use` reads
+  `.nvmrc`
 - An Ollama instance reachable over the network
 - Optional, for image generation: a [Forge](#forge) or a [ComfyUI](#comfyui) server
 
@@ -52,9 +53,9 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. Everything global lives behind the settings button at the bottom of
-the sidebar, in three sections: **chat** (language, Ollama address, default model, default system
-prompt), **image generation** (the generator, its address and parameters) and **scene description**. The default
-Ollama address is `http://localhost:11434`.
+the sidebar, in five sections: **chat** (language, Ollama address, default model, default system
+prompt), **image generation** (the generator, its address and parameters), **scene description**,
+**backup** and **erase local data**. The default Ollama address is `http://localhost:11434`.
 
 To produce the static build (the `out/` folder can be served by any file server):
 
@@ -74,7 +75,8 @@ NDJSON stream parser, the `<think>` tag splitter, the context-window lookup and 
 IndexedDB deletions, the preference store, translation interpolation, the Forge request bodies
 (field names are pinned, since a misspelled one is silently ignored), the ComfyUI client against a
 fake server and a fake WebSocket (events, progress, errors, cancelling, the fallback to polling), the
-workflow graph, and the settings that get filled in from defaults or migrated from older versions.
+workflow graph, the image queue and the description review, the backup and the profile files, and the
+settings that get filled in from defaults or migrated from older versions.
 UI components are deliberately not tested.
 
 The tests live in `src/__tests__/lib/`, a tree that mirrors `src/lib/`. To check the code style:
@@ -96,7 +98,7 @@ src/
 │  ├─ ollama/    client for the Ollama API
 │  ├─ forge/     client for the Forge API
 │  ├─ comfyui/   client for the ComfyUI API, the built-in Chroma workflow and uploaded ones
-│  ├─ image/     the backend interface that hides Forge and ComfyUI from the UI
+│  ├─ image/     the interface that hides Forge and ComfyUI, the image queue, scene description and review
 │  ├─ db/        IndexedDB schema and mutations (Dexie)
 │  ├─ chat/      generation options and the rules about messages
 │  ├─ profiles/  profile shape, export and import
@@ -104,7 +106,7 @@ src/
 │  ├─ i18n/      translations (locales/), the locale hook and error messages
 │  ├─ backup/    export and import of everything the app stores
 │  ├─ storage/   the IndexedDB store behind settings and locale, and the erase of local data
-│  └─ ui/        pure helpers behind components: scroll, stats, zoom
+│  └─ ui/        helpers behind components: scroll, stats, zoom, gallery, progress, jump to message
 └─ __tests__/lib/   the tests, mirroring src/lib/
 ```
 
@@ -145,8 +147,9 @@ OLLAMA_ORIGINS=http://localhost:3000
 When a request fails with "Could not reach Ollama" ("Não foi possível alcançar o Ollama" in
 Portuguese), it is almost always one of those two variables — or the service being down.
 
-> Serve the page over `http://` or `file://`. A page on `https://` cannot call an Ollama on
-> `http://` (the browser's mixed-content block).
+> Serve the page over `http://`. A page on `https://` cannot call an Ollama on `http://` (the
+> browser's mixed-content block), and opening `out/index.html` straight from the disk does not work,
+> because the build loads its scripts from absolute paths.
 
 ## Profiles
 
@@ -291,12 +294,14 @@ generation still works, only without the percentage.
   the image comes back, and a scene image is a new message at the end of the chat. On, the chat stays
   free: a scene image is attached to the answer it was made from, and an image from the image button
   becomes a message at the place where it was asked, with a placeholder until the picture arrives.
-  Each picture has its own *generate again* (a scene is described again from the message as it is
-  now, so an edited answer gives a new description) and *remove* buttons. With *Unload Ollama model
+  Each generation has its own *generate again* (a scene is described again from the message as it is
+  now, so an edited answer gives a new description) and *remove* buttons, which act on all of its
+  pictures. With *Unload Ollama model
   when generating an image* on, jobs run one at a time. With it off (Ollama on another machine, or
   memory for both models), the next scene is described while the previous image is drawn, one
   description ahead at most. The **queue** button next to the chat title lists what is running and waiting, removes a job,
-  shows a notice when one finishes or fails, and clicking a job or a notice scrolls to its message. Reloading the page drops the jobs that were running.
+  shows a notice when one finishes or fails, and clicking a job or a notice scrolls to its message. Reloading the page drops the
+  running and the waiting jobs.
 - **Down arrow** (appears above the composer when you have scrolled up): jumps to the latest message and
   goes back to following new text.
 - **Click an image** to open it full screen. The mouse wheel zooms around the cursor, dragging moves
@@ -314,7 +319,7 @@ Under *Image generation*:
 | Address | Where the generator is. Each one keeps its own address. |
 | Unload Ollama model when generating an image | On by default. Unloads the Ollama models (`keep_alive: 0`) before the image is drawn, and after the scene description when there is one. Turn it off when memory fits both models; the next chat message then skips the reload. |
 | Enable asynchronous image generation | Off by default. Keeps the chat usable while images are generated (see *Using it*). Images generated this way are attached to messages; chats made before keep their image messages as they were. |
-| Unload after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
+| Unload Forge / ComfyUI after each image | Off by default. Frees the VRAM and RAM the generator holds (Forge: `unload-checkpoint`, ComfyUI: `/free`), at the cost of reloading the models on the next image. |
 | Workflow | ComfyUI only. The built-in Chroma1-HD workflow, or one exported with **Export (API)** and loaded here, with the mapping of where the app writes (see [Uploading a workflow](#uploading-a-workflow)). |
 | Width, height | Sent with every image. Each generator keeps its own size. With an uploaded workflow, only when they are mapped. |
 | Steps, CFG | Forge only. They follow the model, not the chat, because the model is the one Forge has loaded. |
@@ -340,8 +345,10 @@ slower description. *Restore defaults* resets the section.
 ### Memory
 
 Ollama and the image generator usually share one GPU. Unless *Unload Ollama model when generating an image* is off, the app unloads the Ollama
-models (`keep_alive: 0`) before every image, so the next chat message pays the reload. The generator keeps its own
-models loaded after an image; turn on *Unload after each image* if you need that memory back,
+models (`keep_alive: 0`) before every image, so the next chat message pays the reload. The exception is
+asynchronous generation while a chat answer is being written: the unload is skipped, so the answer is
+not cut. The generator keeps its own
+models loaded after an image; turn on *Unload Forge / ComfyUI after each image* if you need that memory back,
 knowing the next image then reloads them, which can take about a minute with a 9B model. On the
 development machine, ComfyUI held about 10 GB of VRAM after an image and went back to about 1.5 GB,
 the idle level, with the option on.

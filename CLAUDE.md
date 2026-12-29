@@ -10,7 +10,8 @@ means `next build` emits static HTML/JS into `out/`. Anything that needs a serve
 
 ## Commands
 
-Next 16 requires Node >= 20.9; verified on 22.18.0 and 24.19.0. The machine's nvm `default` is
+Next 16 requires Node >= 20.9, and Vite 8 (behind `npm test`) ^20.19 or >= 22.12; verified on 22.18.0
+and 24.19.0. The machine's nvm `default` is
 16.19.1, which is too old, so always switch first:
 
 ```bash
@@ -767,7 +768,8 @@ via `OLLAMA_ORIGINS` (and `OLLAMA_HOST=0.0.0.0` to be reachable at all). The def
 or the host being down — `describeError` in `src/components/SettingsDialog.tsx` says so to the user.
 
 Browsers block requests from an `https://` page to an `http://` Ollama (mixed content), so this app
-is meant to be served over `http://` or `file://`.
+is meant to be served over `http://`. `file://` does not work: the export references its assets by
+absolute path (`/_next/...`).
 
 Reaching the app from another machine trips two independent gates, and only the second one is CORS:
 
